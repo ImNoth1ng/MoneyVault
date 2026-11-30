@@ -22,6 +22,7 @@ import {
   Pencil,
   Zap,
   SlidersHorizontal,
+  CreditCard,
 } from 'lucide-react';
 import {
   useTransactions,
@@ -61,6 +62,9 @@ export const TransactionsPage = () => {
   const [modalInitialType, setModalInitialType] = useState<
     'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT'
   >('EXPENSE');
+  const [modalInitialCreditCardId, setModalInitialCreditCardId] = useState<string | number | null>(
+    null
+  );
   const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null);
   const [prefillRecurring, setPrefillRecurring] = useState<RecurringTransaction | null>(null);
   const [autoAttachTicket, setAutoAttachTicket] = useState<boolean>(false);
@@ -75,12 +79,14 @@ export const TransactionsPage = () => {
   };
 
   const handleOpenCreateModal = (
-    type: 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT'
+    type: 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT',
+    creditCardId: string | number | null = null
   ) => {
     setTransactionToEdit(null);
     setPrefillRecurring(null);
     setAutoAttachTicket(false);
     setModalInitialType(type);
+    setModalInitialCreditCardId(creditCardId);
     setIsModalOpen(true);
   };
 
@@ -366,6 +372,20 @@ export const TransactionsPage = () => {
           >
             <ArrowLeftRight className="w-4 h-4 text-cyan-400" />
             <span className="hidden sm:inline">Transferir</span>
+          </button>
+
+          <button
+            onClick={() => {
+              const firstCredit = accounts.find(
+                (a) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD'
+              );
+              handleOpenCreateModal('TRANSFER', firstCredit ? firstCredit.id : null);
+            }}
+            className="px-3.5 py-2.5 bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-[0.98]"
+            title="Pagar tarjeta de crédito y liberar línea"
+          >
+            <CreditCard className="w-4 h-4 text-amber-400" />
+            <span>Pagar Tarjeta</span>
           </button>
 
           <button
@@ -1099,6 +1119,7 @@ export const TransactionsPage = () => {
       <TransactionModal
         isOpen={isModalOpen}
         initialType={modalInitialType}
+        initialCreditCardId={modalInitialCreditCardId}
         transactionToEdit={transactionToEdit}
         prefillRecurring={prefillRecurring}
         autoAttachTicket={autoAttachTicket}
@@ -1107,6 +1128,7 @@ export const TransactionsPage = () => {
           setTransactionToEdit(null);
           setPrefillRecurring(null);
           setAutoAttachTicket(false);
+          setModalInitialCreditCardId(null);
         }}
         onSuccess={(msg) => triggerFeedback('success', msg)}
       />

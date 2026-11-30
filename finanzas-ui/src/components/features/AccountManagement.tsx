@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner } from '../common/Feedback';
-import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount, useCreateSnapshot } from '../../hooks/useAccounts';
-import { Account } from '../../types';
-import { formatCurrency, getAccountTypeIcon } from '../../utils/formatters';
+import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount, useCreateSnapshot, useSetDefaultAccount } from '../../hooks/useAccounts';
+import { Account, AccountDefaultType, AccountType } from '../../types';
+import { formatCurrency, getAccountTypeIcon, getCreditCardDueInfo } from '../../utils/formatters';
 import { AccountModal } from './AccountModal';
 import { CashBreakdownModal } from './CashBreakdownModal';
+import { TransactionModal } from './TransactionModal';
 
 export const AccountManagement = () => {
   const [searchParams] = useSearchParams();
@@ -17,6 +18,7 @@ export const AccountManagement = () => {
   const updateMutation = useUpdateAccount();
   const deleteMutation = useDeleteAccount();
   const snapshotMutation = useCreateSnapshot();
+  const setDefaultMutation = useSetDefaultAccount();
 
   const [activeTab, setActiveTab] = useState<'DEBIT' | 'CREDIT' | 'CASH' | 'INVESTMENT'>('DEBIT');
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
@@ -24,6 +26,7 @@ export const AccountManagement = () => {
   const [showCashModal, setShowCashModal] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit_balance' | 'edit_full'>('create');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [payingCreditCardId, setPayingCreditCardId] = useState<string | number | null>(null);
 
   useEffect(() => {
     if (typeParam) {
@@ -131,6 +134,45 @@ export const AccountManagement = () => {
       setShowModal(false);
     } catch (err: any) {
       triggerFeedback('error', 'Error al guardar los datos de la cuenta');
+    }
+  };
+
+  const handleToggleDefault = async (account: Account, defaultType: AccountDefaultType) => {
+    const isDefault =
+      defaultType === 'EXPENSE'
+        ? account.defaultExpense
+        : defaultType === 'INCOME'
+        ? account.defaultIncome
+        : defaultType === 'TRANSFER_SOURCE'
+        ? account.defaultTransferSource
+        : account.defaultTransferDestination;
+
+    try {
+      await setDefaultMutation.mutateAsync({
+        id: account.id,
+        defaultType,
+        enabled: !isDefault,
+      });
+      const action = isDefault ? 'quitada' : 'establecida';
+      triggerFeedback('success', `Cuenta predeterminada ${action} para ${getDefaultLabel(defaultType).toLowerCase()}.`);
+    } catch (err: any) {
+      triggerFeedback(
+        'error',
+        err.response?.data?.message || 'Error al actualizar la cuenta predeterminada.'
+      );
+    }
+  };
+
+  const getDefaultLabel = (defaultType: AccountDefaultType) => {
+    switch (defaultType) {
+      case 'EXPENSE':
+        return 'Gastos';
+      case 'INCOME':
+        return 'Ingresos';
+      case 'TRANSFER_SOURCE':
+        return 'Origen de transferencias';
+      case 'TRANSFER_DESTINATION':
+        return 'Destino de transferencias';
     }
   };
 
@@ -244,10 +286,25 @@ export const AccountManagement = () => {
               onDelete={handleDelete}
               onOpenCashBreakdown={handleOpenCashBreakdown}
               onSnapshot={handleCreateSnapshot}
+              onPayCreditCard={(acc) => setPayingCreditCardId(acc.id)}
+              onToggleDefault={handleToggleDefault}
+              isSettingDefault={setDefaultMutation.isPending}
             />
           ))}
         </div>
       )}
+
+      {/* Modal de Pagar Tarjeta de Crédito */}
+      <TransactionModal
+        isOpen={payingCreditCardId !== null}
+        initialType="TRANSFER"
+        initialCreditCardId={payingCreditCardId}
+        onClose={() => setPayingCreditCardId(null)}
+        onSuccess={(msg) => {
+          setPayingCreditCardId(null);
+          triggerFeedback('success', msg);
+        }}
+      />
 
       {/* Modal de crear/editar */}
       {showModal && (
@@ -281,17 +338,22 @@ interface AccountCardProps {
   onDelete: (id: string | number) => void;
   onOpenCashBreakdown: (account: Account) => void;
   onSnapshot: (account: Account) => void;
+  onPayCreditCard: (account: Account) => void;
+  onToggleDefault: (account: Account, defaultType: AccountDefaultType) => void;
+  isSettingDefault: boolean;
 }
 
-const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot }: AccountCardProps) => {
+const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot, onPayCreditCard, onToggleDefault, isSettingDefault }: AccountCardProps) => {
   const [showMenu, setShowMenu] = useState(false);
 
   const balance = parseFloat(String(account.currentBalance || 0));
   const creditLimit = account.creditLimit ? parseFloat(String(account.creditLimit)) : 0;
   const isCredit = account.type === 'CREDIT' || String(account.type) === 'CREDIT_CARD';
   const usedCredit = account.usedCredit !== undefined ? parseFloat(String(account.usedCredit)) : (isCredit ? balance : 0);
+  const availableCredit = Math.max(0, creditLimit - usedCredit);
   const percentageUsed = creditLimit > 0 ? (usedCredit / creditLimit) * 100 : 0;
   const isCash = account.type === 'CASH';
+  const dueInfo = isCredit ? getCreditCardDueInfo(account.paymentDueDay, usedCredit) : null;
 
   return (
     <div className="glass-card rounded-2xl p-5 border border-slate-800 hover:border-emerald-500/30 transition-all flex flex-col justify-between group relative">
@@ -303,9 +365,16 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
             </div>
             <div>
               <h3 className="font-extrabold text-white text-base tracking-tight">{account.name}</h3>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full inline-block mt-0.5">
-                {account.currency || 'MXN'}
-              </span>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-[10px] font-bold tracking-wider uppercase text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full inline-block">
+                  {account.currency || 'MXN'}
+                </span>
+                {account.setAside && (
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                    Apartado
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -320,9 +389,31 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
 
             {showMenu && (
               <div
-                className="absolute right-0 top-8 w-48 bg-[#0f172a] border border-slate-800 rounded-xl shadow-2xl z-30 p-1.5 text-xs space-y-1 backdrop-blur-xl animate-in fade-in duration-150"
+                className="absolute right-0 top-8 w-64 bg-[#0f172a] border border-slate-800 rounded-xl shadow-2xl z-30 p-1.5 text-xs space-y-1 backdrop-blur-xl animate-in fade-in duration-150"
                 onMouseLeave={() => setShowMenu(false)}
               >
+                {([
+                  ['EXPENSE', 'Predeterminada en gastos', account.defaultExpense],
+                  ['INCOME', 'Predeterminada en ingresos', account.defaultIncome],
+                  ['TRANSFER_SOURCE', 'Origen de transferencias', account.defaultTransferSource],
+                  ['TRANSFER_DESTINATION', 'Destino de transferencias', account.defaultTransferDestination],
+                ] as const).map(([defaultType, label, isDefault]) => (
+                  <button
+                    key={defaultType}
+                    type="button"
+                    disabled={isSettingDefault}
+                    onClick={() => onToggleDefault(account, defaultType)}
+                    className={`w-full text-left px-3 py-2 rounded-lg font-bold flex items-center justify-between gap-2 transition disabled:opacity-50 ${
+                      isDefault
+                        ? 'text-emerald-300 bg-emerald-500/10'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {isDefault && <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />}
+                  </button>
+                ))}
+                <div className="border-t border-slate-800 my-1" />
                 <button
                   onClick={() => {
                     setShowMenu(false);
@@ -349,20 +440,77 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
         </div>
 
         <div className="space-y-3">
-          <div>
-            <p className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
-              {isCredit ? 'Deuda Actual' : 'Saldo Actual'}
-            </p>
-            <p className={`text-2xl font-black tracking-tight ${isCredit && balance > 0 ? 'text-rose-400' : 'text-white'}`}>
-              {formatCurrency(balance)}
-            </p>
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
+                {isCredit ? 'Deuda Actual' : 'Saldo Actual'}
+              </p>
+              <p className={`text-2xl font-black font-mono tracking-tight ${isCredit && balance > 0 ? 'text-rose-400' : 'text-white'}`}>
+                {formatCurrency(balance)}
+              </p>
+            </div>
+
+            {isCredit && creditLimit > 0 && (
+              <div className="text-right">
+                <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
+                  Crédito Disponible
+                </p>
+                <p className="text-sm font-black font-mono text-emerald-400">
+                  {formatCurrency(availableCredit)}
+                </p>
+              </div>
+            )}
           </div>
+
+          {isCredit && (
+            <div
+              className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                !dueInfo
+                  ? 'bg-slate-900/80 border-slate-800 text-slate-400'
+                  : dueInfo.urgency === 'red'
+                  ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+                  : dueInfo.urgency === 'yellow'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-200'
+                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Clock className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate font-semibold">
+                  {dueInfo
+                    ? `Límite: ${dueInfo.nextDueDate}${account.cutOffDay ? ` • Corte: día ${account.cutOffDay}` : ''}`
+                    : 'Sin fecha límite de pago'}
+                </span>
+              </div>
+              {dueInfo ? (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap ${
+                    dueInfo.urgency === 'red'
+                      ? 'bg-rose-500/30 text-rose-200'
+                      : dueInfo.urgency === 'yellow'
+                      ? 'bg-amber-500/30 text-amber-200'
+                      : 'bg-emerald-500/30 text-emerald-200'
+                  }`}
+                >
+                  {dueInfo.countdownText}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onEditFull(account)}
+                  className="text-[10px] font-extrabold text-amber-400 hover:text-amber-300 whitespace-nowrap"
+                >
+                  Configurar
+                </button>
+              )}
+            </div>
+          )}
 
           {isCredit && creditLimit > 0 && (
             <div>
               <div className="flex justify-between items-center mb-1 text-xs">
                 <span className="text-slate-400 font-medium">Límite ocupado ({percentageUsed.toFixed(1)}%)</span>
-                <span className="font-bold text-slate-200">
+                <span className="font-bold font-mono text-slate-200">
                   {formatCurrency(usedCredit)} / {formatCurrency(creditLimit)}
                 </span>
               </div>
@@ -378,12 +526,23 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
       </div>
 
       <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-800 text-xs gap-2 flex-wrap sm:flex-nowrap">
+        {isCredit && (
+          <button
+            onClick={() => onPayCreditCard(account)}
+            className="px-3 py-1.5 bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 flex-1 justify-center"
+            title="Pagar Tarjeta de Crédito y liberar línea"
+          >
+            <CreditCard className="w-3.5 h-3.5 text-amber-400" />
+            <span>Pagar</span>
+          </button>
+        )}
+
         <button
           onClick={() => onEditBalance(account)}
           className="px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-1 justify-center"
         >
           <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Saldo</span>
+          <span>{isCredit ? 'Deuda' : 'Saldo'}</span>
         </button>
 
         {isCash && (

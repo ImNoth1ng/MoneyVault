@@ -120,7 +120,7 @@ export default function InvestmentsPage() {
 
   // Cuentas de Inversión activas
   const brokerAccounts = useMemo(() => {
-    return accounts.filter((a) => a.type === AccountType.INVESTMENT && a.active !== false);
+    return accounts.filter((a) => a.type === AccountType.INVESTMENT);
   }, [accounts]);
 
   const selectedBroker = useMemo(() => {

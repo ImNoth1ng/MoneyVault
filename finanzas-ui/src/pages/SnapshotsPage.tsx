@@ -29,14 +29,22 @@ export const SnapshotsPage = () => {
   }
 
   // Cálculos Financieros Actuales para pre-llenar los snapshots por tipo
-  const debitAccounts = accounts.filter((a) => a.type === 'DEBIT' && a.active !== false);
-  const totalDebit = debitAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
+  const debitAccounts = accounts.filter((a) => a.type === 'DEBIT');
+  const totalDebit = debitAccounts.reduce(
+    (sum, a) =>
+      sum + (a.setAside === true ? 0 : parseFloat(String(a.currentBalance || 0))),
+    0
+  );
 
-  const creditAccounts = accounts.filter((a) => (a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD') && a.active !== false);
+  const creditAccounts = accounts.filter((a) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD');
   const totalCreditDebt = creditAccounts.reduce((sum, a) => sum + (a.usedCredit !== undefined ? parseFloat(String(a.usedCredit)) : parseFloat(String(a.currentBalance || 0))), 0);
 
-  const cashAccounts = accounts.filter((a) => a.type === 'CASH' && a.active !== false);
-  const totalCash = cashAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
+  const cashAccounts = accounts.filter((a) => a.type === 'CASH');
+  const totalCash = cashAccounts.reduce(
+    (sum, a) =>
+      sum + (a.setAside === true ? 0 : parseFloat(String(a.currentBalance || 0))),
+    0
+  );
 
   const pendingTickets = tickets.filter((t) => !Boolean(t.isPaid || t.status === 'PAID'));
   const totalPendingTickets = pendingTickets.reduce((sum, t) => sum + parseFloat(String(t.totalAmount || 0)), 0);

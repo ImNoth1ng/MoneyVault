@@ -78,3 +78,69 @@ export const abbreviateNumber = (value: number): string => {
   }
   return value.toFixed(2);
 };
+
+export interface CreditCardDueInfo {
+  paymentDueDay: number;
+  nextDueDate: string; // DD/MM/YYYY
+  daysRemaining: number;
+  urgency: 'red' | 'yellow' | 'green';
+  urgencyLabel: string;
+  countdownText: string;
+  hasDebt: boolean;
+}
+
+export const getCreditCardDueInfo = (
+  paymentDueDay?: number | null,
+  currentDebt: number | string = 0
+): CreditCardDueInfo | null => {
+  if (!paymentDueDay || paymentDueDay < 1 || paymentDueDay > 31) {
+    return null;
+  }
+
+  const debt = typeof currentDebt === 'string' ? parseFloat(currentDebt) || 0 : currentDebt || 0;
+  const today = dayjs().startOf('day');
+
+  const daysInThisMonth = today.daysInMonth();
+  const targetDayThisMonth = Math.min(paymentDueDay, daysInThisMonth);
+  let nextDue = today.date(targetDayThisMonth).startOf('day');
+
+  if (nextDue.isBefore(today, 'day')) {
+    const nextMonth = today.add(1, 'month');
+    const daysInNextMonth = nextMonth.daysInMonth();
+    const targetDayNextMonth = Math.min(paymentDueDay, daysInNextMonth);
+    nextDue = nextMonth.date(targetDayNextMonth).startOf('day');
+  }
+
+  const daysRemaining = nextDue.diff(today, 'day');
+
+  let urgency: 'red' | 'yellow' | 'green';
+  let urgencyLabel: string;
+
+  if (daysRemaining <= 3) {
+    urgency = 'red';
+    urgencyLabel = 'Urgente (<= 3 días)';
+  } else if (daysRemaining <= 6) {
+    urgency = 'yellow';
+    urgencyLabel = 'Próximo (4 - 6 días)';
+  } else {
+    urgency = 'green';
+    urgencyLabel = 'En tiempo (> 6 días)';
+  }
+
+  const countdownText =
+    daysRemaining === 0
+      ? 'Vence hoy'
+      : daysRemaining === 1
+      ? 'Vence mañana'
+      : `En ${daysRemaining} días`;
+
+  return {
+    paymentDueDay,
+    nextDueDate: nextDue.format('DD/MM/YYYY'),
+    daysRemaining,
+    urgency,
+    urgencyLabel,
+    countdownText,
+    hasDebt: debt > 0,
+  };
+};

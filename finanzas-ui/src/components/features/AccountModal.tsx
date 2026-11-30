@@ -14,8 +14,16 @@ const accountSchema = z.object({
   type: z.enum(Object.values(AccountType) as [AccountType, ...AccountType[]]),
   currentBalance: z.coerce.number().min(0, 'El saldo no puede ser negativo'),
   creditLimit: z.coerce.number().optional(),
+  paymentDueDay: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val)),
+    z.number().int().min(1, 'Día entre 1 y 31').max(31, 'Día entre 1 y 31').optional()
+  ),
+  cutOffDay: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val)),
+    z.number().int().min(1, 'Día entre 1 y 31').max(31, 'Día entre 1 y 31').optional()
+  ),
   currency: z.string().min(3, 'La moneda es requerida').default('MXN'),
-  active: z.boolean().default(true),
+  setAside: z.boolean().default(false),
 });
 
 export type AccountFormData = {
@@ -23,8 +31,10 @@ export type AccountFormData = {
   type: AccountType;
   currentBalance: number;
   creditLimit?: number;
+  paymentDueDay?: number;
+  cutOffDay?: number;
   currency: string;
-  active: boolean;
+  setAside: boolean;
 };
 
 interface AccountModalProps {
@@ -57,8 +67,10 @@ export const AccountModal = ({
       type: initialAccountType,
       currentBalance: 0,
       creditLimit: undefined,
+      paymentDueDay: undefined,
+      cutOffDay: undefined,
       currency: 'MXN',
-      active: true,
+      setAside: false,
     },
   });
 
@@ -72,13 +84,21 @@ export const AccountModal = ({
         type: account.type || AccountType.DEBIT,
         currentBalance: account.currentBalance ? parseFloat(String(account.currentBalance)) : 0,
         creditLimit: account.creditLimit ? parseFloat(String(account.creditLimit)) : undefined,
+        paymentDueDay: account.paymentDueDay ? Number(account.paymentDueDay) : undefined,
+        cutOffDay: account.cutOffDay ? Number(account.cutOffDay) : undefined,
         currency: account.currency || 'MXN',
-        active: account.active !== false,
+        setAside: account.setAside === true,
       });
     }
   }, [account, mode, reset]);
 
   const handleFormSubmit = (data: AccountFormData) => {
+    if (mode === 'edit_balance') {
+      const { setAside, ...balanceData } = data;
+      onSave(balanceData);
+      return;
+    }
+
     onSave(data as any);
   };
 
@@ -182,6 +202,40 @@ export const AccountModal = ({
             />
           )}
 
+          {isCreditType && (
+            <div className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                  Calendario de Corte y Fecha Límite de Pago
+                </p>
+                <span className="text-[10px] font-bold text-slate-400">Día del mes (1 - 31)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Día Límite de Pago"
+                  type="number"
+                  min="1"
+                  max="31"
+                  placeholder="Ej: 15"
+                  error={errors.paymentDueDay?.message}
+                  {...register('paymentDueDay')}
+                />
+                <Input
+                  label="Día de Corte (Opcional)"
+                  type="number"
+                  min="1"
+                  max="31"
+                  placeholder="Ej: 25"
+                  error={errors.cutOffDay?.message}
+                  {...register('cutOffDay')}
+                />
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Se mostrará en el Dashboard con semáforo de alerta: <span className="text-rose-400 font-bold">Rojo (&le; 3 días)</span>, <span className="text-amber-400 font-bold">Amarillo (4-6 días)</span> y <span className="text-emerald-400 font-bold">Verde (&gt; 6 días)</span>.
+              </p>
+            </div>
+          )}
+
           {(isCreateMode || isFullMode) && (
             <>
               <Select
@@ -198,15 +252,17 @@ export const AccountModal = ({
               <div className="flex items-center gap-3 p-3 bg-slate-900 border border-slate-800 rounded-xl">
                 <input
                   type="checkbox"
-                  id="active"
+                  id="setAside"
                   className="rounded accent-emerald-500 cursor-pointer w-4 h-4"
-                  defaultChecked={true}
-                  {...register('active')}
+                  {...register('setAside')}
                 />
-                <label htmlFor="active" className="text-xs font-bold text-slate-200 cursor-pointer">
-                  Cuenta Activa
+                <label htmlFor="setAside" className="text-xs font-bold text-slate-200 cursor-pointer">
+                  Cuenta apartada
                 </label>
               </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Su saldo se conserva y puedes usarlo en movimientos, pero no se incluirá en el dinero disponible del Dashboard.
+              </p>
             </>
           )}
 

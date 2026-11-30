@@ -1,5 +1,5 @@
 import apiClient from '../lib/apiClient';
-import { Account } from '../types';
+import { Account, AccountDefaultType } from '../types';
 
 const client = apiClient.getClient();
 
@@ -21,6 +21,16 @@ export const accountService = {
 
   update: async (id: string | number, account: Partial<Account>): Promise<Account> => {
     const { data } = await client.put<Account>(`/accounts/${id}`, account);
+    return data;
+  },
+
+  setDefault: async (id: string | number, defaultType: AccountDefaultType): Promise<Account> => {
+    const { data } = await client.put<Account>(`/accounts/${id}/default/${defaultType}`);
+    return data;
+  },
+
+  clearDefault: async (id: string | number, defaultType: AccountDefaultType): Promise<Account> => {
+    const { data } = await client.delete<Account>(`/accounts/${id}/default/${defaultType}`);
     return data;
   },
 

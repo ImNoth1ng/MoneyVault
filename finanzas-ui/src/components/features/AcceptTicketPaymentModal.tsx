@@ -31,7 +31,7 @@ export const AcceptTicketPaymentModal: React.FC<AcceptTicketPaymentModalProps> =
   const [error, setError] = useState<string | null>(null);
 
   // Lista de cuentas activas
-  const activeAccounts = accounts.filter((a) => a.active !== false);
+  const activeAccounts = accounts;
 
   useEffect(() => {
     if (ticket && isOpen) {
@@ -48,7 +48,10 @@ export const AcceptTicketPaymentModal: React.FC<AcceptTicketPaymentModalProps> =
       setError(null);
 
       // Preseleccionar primera cuenta de débito o efectivo, o la primera disponible
-      const defaultAccount = activeAccounts.find((a) => a.type === 'DEBIT' || a.type === 'CASH') || activeAccounts[0];
+      const defaultAccount =
+        activeAccounts.find((a) => a.defaultIncome) ||
+        activeAccounts.find((a) => a.type === 'DEBIT' || a.type === 'CASH') ||
+        activeAccounts[0];
       if (defaultAccount) {
         setSelectedAccountId(defaultAccount.id);
       }

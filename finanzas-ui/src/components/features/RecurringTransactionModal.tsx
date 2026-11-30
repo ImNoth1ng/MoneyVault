@@ -78,7 +78,7 @@ export const RecurringTransactionModal: React.FC<RecurringTransactionModalProps>
   const [senderName, setSenderName] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
-  const activeAccounts = accounts.filter((a) => a.active !== false);
+  const activeAccounts = accounts;
   const debitAccounts = activeAccounts.filter((a) => a.type === 'DEBIT');
   const cashAccounts = activeAccounts.filter((a) => a.type === 'CASH');
   const creditAccounts = activeAccounts.filter(
@@ -626,4 +626,3 @@ export const RecurringTransactionModal: React.FC<RecurringTransactionModalProps>
 
   return createPortal(modalContent, document.body);
 };
-

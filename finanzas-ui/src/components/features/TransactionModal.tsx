@@ -21,6 +21,7 @@ import {
   Repeat,
   Pencil,
   Unlink,
+  CreditCard,
 } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
@@ -36,6 +37,7 @@ import { Transaction, RecurringTransaction } from '../../types';
 interface TransactionModalProps {
   isOpen: boolean;
   initialType?: 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT';
+  initialCreditCardId?: string | number | null;
   transactionToEdit?: Transaction | null;
   prefillRecurring?: RecurringTransaction | null;
   autoAttachTicket?: boolean;
@@ -72,6 +74,7 @@ const COMMON_INCOME_TAGS = [
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
   initialType = 'EXPENSE',
+  initialCreditCardId = null,
   transactionToEdit = null,
   prefillRecurring = null,
   autoAttachTicket = false,
@@ -90,6 +93,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const isEditing = Boolean(transactionToEdit);
 
   const [txType, setTxType] = useState<'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT'>(initialType);
+  const [transferSubMode, setTransferSubMode] = useState<'STANDARD' | 'CREDIT_PAYMENT'>('STANDARD');
   const [amount, setAmount] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
@@ -99,6 +103,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [senderOption, setSenderOption] = useState<'myself' | 'other'>('myself');
   const [senderName, setSenderName] = useState<string>('');
   const [transactionDate, setTransactionDate] = useState<string>('');
+  const [isInitialized, setIsInitialized] = useState(false);
   const [saveAsRecurring, setSaveAsRecurring] = useState<boolean>(false);
   const [recurringName, setRecurringName] = useState<string>('');
   const [activeRecurringId, setActiveRecurringId] = useState<string | number | null>(null);
@@ -117,7 +122,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [ticketItemConcept, setTicketItemConcept] = useState<string>('');
   const [customTicketAmount, setCustomTicketAmount] = useState<string>('');
 
-  const activeAccounts = accounts.filter((a) => a.active !== false);
+  const activeAccounts = accounts;
   const pendingTickets = tickets.filter((t) => !t.isPaid && t.status !== 'PAID');
 
   // Cuentas agrupadas para mayor claridad
@@ -195,7 +200,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   // Inicializar formulario al abrir el modal o cambiar el movimiento a editar
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setIsInitialized(false);
+      return;
+    }
     setError(null);
     setSaveAsRecurring(false);
     setRecurringName('');
@@ -224,6 +232,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
       setActiveRecurringId(null);
       setTxType(resolvedType);
+      const isCreditPayEdit =
+        resolvedType === 'TRANSFER' &&
+        (transactionToEdit.destinationAccountType === 'CREDIT' ||
+          transactionToEdit.category === 'Pago de Tarjeta');
+      setTransferSubMode(isCreditPayEdit ? 'CREDIT_PAYMENT' : 'STANDARD');
       setAmount(String(transactionToEdit.amount || ''));
       setDescription(transactionToEdit.description || '');
       setSelectedAccountId(transactionToEdit.accountId ? String(transactionToEdit.accountId) : '');
@@ -271,41 +284,118 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       // Modo creación limpia
       setActiveRecurringId(null);
       setAttachToTicket(Boolean(autoAttachTicket));
-      setTxType(initialType);
-      setAmount('');
-      setDescription(initialType === 'INVESTMENT' ? 'Fondeo de pool de inversión' : '');
-      setCategory(initialType === 'INVESTMENT' ? 'Inversión' : '');
-      setCustomTag('');
-      setSenderOption('myself');
-      setSenderName('');
-      setTransactionDate(toLocalDateTimeInput());
 
-      if (initialType === 'EXPENSE') {
-        const defaultAcc =
-          debitAccounts[0] || cashAccounts[0] || creditAccounts[0] || activeAccounts[0];
-        if (defaultAcc) setSelectedAccountId(String(defaultAcc.id));
-      } else if (initialType === 'INCOME') {
-        const defaultAcc = debitAccounts[0] || cashAccounts[0] || activeAccounts[0];
-        if (defaultAcc) setSelectedAccountId(String(defaultAcc.id));
-      } else if (initialType === 'INVESTMENT') {
-        const defaultOrigin = debitAccounts[0] || cashAccounts[0] || activeAccounts[0];
-        if (defaultOrigin) setSelectedAccountId(String(defaultOrigin.id));
-        if (investmentAccounts.length > 0) {
-          setDestinationAccountId(String(investmentAccounts[0].id));
-        }
+      const targetCreditCard = initialCreditCardId
+        ? creditAccounts.find((c) => String(c.id) === String(initialCreditCardId))
+        : null;
+
+      if (targetCreditCard) {
+        setTxType('TRANSFER');
+        setTransferSubMode('CREDIT_PAYMENT');
+        const defaultOrigin =
+          debitAccounts[0] ||
+          cashAccounts[0] ||
+          activeAccounts.find((a) => String(a.id) !== String(targetCreditCard.id));
+        const preferredOrigin =
+          activeAccounts.find(
+            (a) =>
+              a.defaultTransferSource &&
+              a.type !== 'CREDIT' &&
+              String(a.type) !== 'CREDIT_CARD'
+          ) ||
+          defaultOrigin;
+        if (preferredOrigin) setSelectedAccountId(String(preferredOrigin.id));
+        setDestinationAccountId(String(targetCreditCard.id));
+        const cardDebt = Math.max(0, Number(targetCreditCard.currentBalance) || 0);
+        setAmount(cardDebt > 0 ? String(cardDebt) : '');
+        setDescription(`Pago de tarjeta ${targetCreditCard.name}`);
+        setCategory('Pago de Tarjeta');
+        setCustomTag('');
+        setSenderOption('myself');
+        setSenderName('');
+        setTransactionDate(toLocalDateTimeInput());
       } else {
-        if (activeAccounts.length > 0) setSelectedAccountId(String(activeAccounts[0].id));
-        if (activeAccounts.length > 1) setDestinationAccountId(String(activeAccounts[1].id));
+        setTxType(initialType);
+        setTransferSubMode('STANDARD');
+        setAmount('');
+        setDescription(initialType === 'INVESTMENT' ? 'Fondeo de pool de inversión' : '');
+        setCategory(initialType === 'INVESTMENT' ? 'Inversión' : '');
+        setCustomTag('');
+        setSenderOption('myself');
+        setSenderName('');
+        setTransactionDate(toLocalDateTimeInput());
+
+        if (initialType === 'EXPENSE') {
+          const defaultAcc =
+            activeAccounts.find((a) => a.defaultExpense) ||
+            debitAccounts[0] ||
+            cashAccounts[0] ||
+            creditAccounts[0] ||
+            activeAccounts[0];
+          if (defaultAcc) setSelectedAccountId(String(defaultAcc.id));
+        } else if (initialType === 'INCOME') {
+          const defaultAcc =
+            activeAccounts.find((a) => a.defaultIncome) ||
+            debitAccounts[0] ||
+            cashAccounts[0] ||
+            activeAccounts[0];
+          if (defaultAcc) setSelectedAccountId(String(defaultAcc.id));
+        } else if (initialType === 'INVESTMENT') {
+          const defaultOrigin = debitAccounts[0] || cashAccounts[0] || activeAccounts[0];
+          if (defaultOrigin) setSelectedAccountId(String(defaultOrigin.id));
+          if (investmentAccounts.length > 0) {
+            setDestinationAccountId(String(investmentAccounts[0].id));
+          }
+        } else {
+          const defaultOrigin =
+            activeAccounts.find((a) => a.defaultTransferSource) || activeAccounts[0];
+          const defaultDestination =
+            activeAccounts.find(
+              (a) =>
+                a.defaultTransferDestination &&
+                String(a.id) !== String(defaultOrigin?.id)
+            ) ||
+            activeAccounts.find((a) => String(a.id) !== String(defaultOrigin?.id));
+          if (defaultOrigin) setSelectedAccountId(String(defaultOrigin.id));
+          if (defaultDestination) setDestinationAccountId(String(defaultDestination.id));
+        }
       }
     }
+    setIsInitialized(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialType, transactionToEdit?.id, prefillRecurring?.id, autoAttachTicket]);
+  }, [isOpen, initialType, initialCreditCardId, transactionToEdit?.id, prefillRecurring?.id, autoAttachTicket]);
 
   // Asegurar selecciones por defecto cuando cargan cuentas, tickets o deudores
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isInitialized) return;
     if (!selectedAccountId && activeAccounts.length > 0 && !transactionToEdit) {
-      setSelectedAccountId(String(activeAccounts[0].id));
+      const defaultAccount =
+        txType === 'EXPENSE'
+          ? activeAccounts.find((a) => a.defaultExpense)
+          : txType === 'INCOME'
+          ? activeAccounts.find((a) => a.defaultIncome)
+          : txType === 'TRANSFER'
+          ? activeAccounts.find((a) => a.defaultTransferSource)
+          : undefined;
+      setSelectedAccountId(String((defaultAccount || activeAccounts[0]).id));
+    }
+    if (
+      isOpen &&
+      txType === 'TRANSFER' &&
+      !destinationAccountId &&
+      activeAccounts.length > 1 &&
+      !transactionToEdit
+    ) {
+      const preferredDestination = activeAccounts.find(
+        (a) =>
+          a.defaultTransferDestination &&
+          String(a.id) !== String(selectedAccountId)
+      );
+      const fallbackDestination = activeAccounts.find(
+        (a) => String(a.id) !== String(selectedAccountId)
+      );
+      const defaultDestination = preferredDestination || fallbackDestination;
+      if (defaultDestination) setDestinationAccountId(String(defaultDestination.id));
     }
     if (!targetTicketId && pendingTickets.length > 0) {
       setTargetTicketId(String(pendingTickets[0].id));
@@ -313,7 +403,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     if (!selectedDebtorId && debtors.length > 0) {
       setSelectedDebtorId(String(debtors[0].id));
     }
-  }, [isOpen, activeAccounts, pendingTickets, debtors, selectedAccountId, targetTicketId, selectedDebtorId, transactionToEdit]);
+  }, [isOpen, isInitialized, activeAccounts, pendingTickets, debtors, selectedAccountId, destinationAccountId, targetTicketId, selectedDebtorId, transactionToEdit, txType]);
 
   if (!isOpen) return null;
 
@@ -333,7 +423,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSwitchType = (newType: 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'INVESTMENT') => {
     setTxType(newType);
-    if (newType === 'INVESTMENT') {
+    if (newType === 'EXPENSE') {
+      const defaultAccount =
+        activeAccounts.find((a) => a.defaultExpense) ||
+        debitAccounts[0] ||
+        cashAccounts[0] ||
+        creditAccounts[0] ||
+        activeAccounts[0];
+      if (defaultAccount) setSelectedAccountId(String(defaultAccount.id));
+    } else if (newType === 'INCOME') {
+      const defaultAccount =
+        activeAccounts.find((a) => a.defaultIncome) ||
+        debitAccounts[0] ||
+        cashAccounts[0] ||
+        activeAccounts[0];
+      if (defaultAccount) setSelectedAccountId(String(defaultAccount.id));
+    } else if (newType === 'INVESTMENT') {
       if (investmentAccounts.length > 0) {
         setDestinationAccountId(String(investmentAccounts[0].id));
       }
@@ -342,10 +447,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         if (nonInv) setSelectedAccountId(String(nonInv.id));
       }
     } else if (newType === 'TRANSFER') {
-      if (!destinationAccountId || String(destinationAccountId) === String(selectedAccountId)) {
-        const otherAcc = activeAccounts.find((a) => String(a.id) !== String(selectedAccountId));
-        if (otherAcc) setDestinationAccountId(String(otherAcc.id));
-      }
+      const defaultOrigin =
+        activeAccounts.find((a) => a.defaultTransferSource) || activeAccounts[0];
+      const defaultDestination =
+        activeAccounts.find(
+          (a) =>
+            a.defaultTransferDestination &&
+            String(a.id) !== String(defaultOrigin?.id)
+        ) ||
+        activeAccounts.find((a) => String(a.id) !== String(defaultOrigin?.id));
+      if (defaultOrigin) setSelectedAccountId(String(defaultOrigin.id));
+      if (defaultDestination) setDestinationAccountId(String(defaultDestination.id));
     }
   };
 
@@ -416,9 +528,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       }
     }
 
+    const isCreditCardPayment =
+      txType === 'TRANSFER' &&
+      (transferSubMode === 'CREDIT_PAYMENT' ||
+        destAccount?.type === 'CREDIT' ||
+        String(destAccount?.type) === 'CREDIT_CARD');
+
     const finalTag =
       txType === 'INVESTMENT'
         ? customTag.trim() || category || 'Inversión'
+        : isCreditCardPayment
+        ? customTag.trim() || category || 'Pago de Tarjeta'
         : customTag.trim()
         ? customTag.trim()
         : category;
@@ -442,7 +562,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       category: finalTag || undefined,
       description:
         description.trim() ||
-        (txType === 'INVESTMENT' ? 'Fondeo de cuenta de inversión' : undefined),
+        (txType === 'INVESTMENT'
+          ? 'Fondeo de cuenta de inversión'
+          : isCreditCardPayment && destAccount
+          ? `Pago de tarjeta ${destAccount.name}`
+          : undefined),
       senderOrRecipient: senderOrRecipient,
       debtTicketId: transactionToEdit?.debtTicketId ? Number(transactionToEdit.debtTicketId) : null,
       transactionDate: toBackendLocalDateTime(transactionDate),
@@ -557,6 +681,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           successMsg = `Ingreso de ${formatCurrency(parsedAmount)} registrado y sumado a ${accName}.`;
         } else if (txType === 'INVESTMENT') {
           successMsg = `Fondeo exitoso: ${formatCurrency(parsedAmount)} enviados a ${destAccount?.name || 'tu broker'}.`;
+        } else if (isCreditCardPayment) {
+          successMsg = `Pago de tarjeta registrado: se abonaron ${formatCurrency(parsedAmount)} a ${destAccount?.name || 'tu tarjeta'} desde ${accName} y se liberó tu línea de crédito.`;
         } else {
           successMsg = `Transferencia de ${formatCurrency(parsedAmount)} de ${accName} a ${destAccount?.name || 'cuenta destino'} realizada.`;
         }
@@ -947,46 +1073,263 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
 
           {txType === 'TRANSFER' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Cuenta Origen (Sale dinero) *
-                </label>
-                <select
-                  value={selectedAccountId}
-                  onChange={(e) => setSelectedAccountId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-cyan-500 transition"
+            <div className="space-y-3">
+              {/* Selector de modalidad dentro de Traspaso */}
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransferSubMode('STANDARD');
+                    const defaultOrigin =
+                      activeAccounts.find((a) => a.defaultTransferSource) ||
+                      activeAccounts[0];
+                    const defaultDestination =
+                      activeAccounts.find(
+                        (a) =>
+                          a.defaultTransferDestination &&
+                          String(a.id) !== String(defaultOrigin?.id)
+                      ) ||
+                      activeAccounts.find(
+                        (a) => String(a.id) !== String(defaultOrigin?.id)
+                      );
+                    if (defaultOrigin) setSelectedAccountId(String(defaultOrigin.id));
+                    if (defaultDestination) {
+                      setDestinationAccountId(String(defaultDestination.id));
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+                    transferSubMode === 'STANDARD'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
                 >
-                  <option value="">-- Cuenta origen --</option>
-                  {activeAccounts.map((a) => (
-                    <option key={a.id} value={String(a.id)}>
-                      {a.name} ({formatCurrency(Number(a.currentBalance) || 0)})
-                    </option>
-                  ))}
-                </select>
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span>Traspaso entre Cuentas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransferSubMode('CREDIT_PAYMENT');
+                    const liquidOrigin =
+                      activeAccounts.find(
+                        (a) =>
+                          a.defaultTransferSource &&
+                          a.type !== 'CREDIT' &&
+                          String(a.type) !== 'CREDIT_CARD'
+                      ) ||
+                      debitAccounts[0] ||
+                      cashAccounts[0] ||
+                      activeAccounts.find(
+                        (a) => a.type !== 'CREDIT' && String(a.type) !== 'CREDIT_CARD'
+                      );
+                    if (
+                      liquidOrigin &&
+                      (currentAccount?.type === 'CREDIT' ||
+                        String(currentAccount?.type) === 'CREDIT_CARD')
+                    ) {
+                      setSelectedAccountId(String(liquidOrigin.id));
+                    }
+                    const firstCard = creditAccounts[0];
+                    if (
+                      firstCard &&
+                      destAccount?.type !== 'CREDIT' &&
+                      String(destAccount?.type) !== 'CREDIT_CARD'
+                    ) {
+                      setDestinationAccountId(String(firstCard.id));
+                      const cardDebt = Math.max(0, Number(firstCard.currentBalance) || 0);
+                      if (!amount && cardDebt > 0) {
+                        setAmount(String(cardDebt));
+                      }
+                      if (!description) {
+                        setDescription(`Pago de tarjeta ${firstCard.name}`);
+                      }
+                    }
+                    if (!category) {
+                      setCategory('Pago de Tarjeta');
+                    }
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+                    transferSubMode === 'CREDIT_PAYMENT'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Pago de Tarjeta de Crédito</span>
+                </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Cuenta Destino (Entra dinero) *
-                </label>
-                <select
-                  value={destinationAccountId}
-                  onChange={(e) => setDestinationAccountId(e.target.value)}
-                  required
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-cyan-500 transition"
-                >
-                  <option value="">-- Cuenta destino --</option>
-                  {activeAccounts
-                    .filter((a) => String(a.id) !== String(selectedAccountId))
-                    .map((a) => (
+              {transferSubMode === 'CREDIT_PAYMENT' && creditAccounts.length === 0 && (
+                <div className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-xl text-amber-300 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>
+                    No tienes tarjetas de crédito registradas. Agrégalas en el módulo Cuentas para poder pagarlas desde aquí.
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                    {transferSubMode === 'CREDIT_PAYMENT'
+                      ? 'Cuenta de Pago (Sale dinero) *'
+                      : 'Cuenta Origen (Sale dinero) *'}
+                  </label>
+                  <select
+                    value={selectedAccountId}
+                    onChange={(e) => setSelectedAccountId(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-cyan-500 transition"
+                  >
+                    <option value="">-- Cuenta origen --</option>
+                    {(transferSubMode === 'CREDIT_PAYMENT'
+                      ? activeAccounts.filter(
+                          (a) => a.type !== 'CREDIT' && String(a.type) !== 'CREDIT_CARD'
+                        )
+                      : activeAccounts
+                    ).map((a) => (
                       <option key={a.id} value={String(a.id)}>
-                        {a.name} ({formatCurrency(Number(a.currentBalance) || 0)})
+                        {a.name} —{' '}
+                        {a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD'
+                          ? `Deuda: ${formatCurrency(Number(a.currentBalance) || 0)}`
+                          : `Saldo: ${formatCurrency(Number(a.currentBalance) || 0)}`}
                       </option>
                     ))}
-                </select>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                    {transferSubMode === 'CREDIT_PAYMENT'
+                      ? 'Tarjeta a Pagar (Libera crédito) *'
+                      : 'Cuenta Destino (Entra dinero) *'}
+                  </label>
+                  <select
+                    value={destinationAccountId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setDestinationAccountId(nextId);
+                      const picked = activeAccounts.find((a) => String(a.id) === String(nextId));
+                      if (
+                        picked &&
+                        (picked.type === 'CREDIT' || String(picked.type) === 'CREDIT_CARD')
+                      ) {
+                        if (!category) setCategory('Pago de Tarjeta');
+                        if (!description || description.startsWith('Pago de tarjeta ')) {
+                          setDescription(`Pago de tarjeta ${picked.name}`);
+                        }
+                      }
+                    }}
+                    required
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-cyan-500 transition"
+                  >
+                    <option value="">
+                      {transferSubMode === 'CREDIT_PAYMENT'
+                        ? '-- Seleccionar tarjeta de crédito --'
+                        : '-- Cuenta destino --'}
+                    </option>
+                    {(transferSubMode === 'CREDIT_PAYMENT'
+                      ? creditAccounts
+                      : activeAccounts.filter((a) => String(a.id) !== String(selectedAccountId))
+                    ).map((a) => {
+                      const isCred = a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD';
+                      const debt = Number(a.currentBalance) || 0;
+                      const limit = Number(a.creditLimit) || 0;
+                      const avail = Math.max(0, limit - debt);
+                      return (
+                        <option key={a.id} value={String(a.id)}>
+                          {isCred
+                            ? `${a.name} — Deuda: ${formatCurrency(debt)}${
+                                limit > 0 ? ` | Disp: ${formatCurrency(avail)}` : ''
+                              }`
+                            : `${a.name} — Saldo: ${formatCurrency(debt)}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
               </div>
+
+              {/* Panel de Pago de Tarjeta y Liberación de Crédito */}
+              {destAccount &&
+                (destAccount.type === 'CREDIT' ||
+                  String(destAccount.type) === 'CREDIT_CARD') && (() => {
+                  const currentDebt = Math.max(0, Number(destAccount.currentBalance) || 0);
+                  const creditLimit = Math.max(0, Number(destAccount.creditLimit) || 0);
+                  const currentAvailable = Math.max(0, creditLimit - currentDebt);
+                  const remainingDebt = Math.max(0, currentDebt - parsedAmount);
+                  const newAvailable =
+                    creditLimit > 0
+                      ? Math.min(creditLimit, Math.max(0, creditLimit - remainingDebt))
+                      : 0;
+                  const freedCredit = Math.max(0, Math.min(currentDebt, parsedAmount));
+
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900/90 to-emerald-500/10 border border-amber-500/30 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="w-4 h-4 text-amber-400" />
+                          <span className="text-xs font-extrabold text-white">
+                            Abono a {destAccount.name}
+                          </span>
+                        </div>
+                        {currentDebt > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setAmount(String(currentDebt))}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold transition"
+                            >
+                              Liquidar total ({formatCurrency(currentDebt)})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAmount(String(Number((currentDebt / 2).toFixed(2))))
+                              }
+                              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-bold transition"
+                            >
+                              50%
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
+                        <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800/80">
+                          <p className="text-slate-400 font-semibold">Deuda Actual</p>
+                          <p className="font-mono font-black text-rose-400 text-xs mt-0.5">
+                            {formatCurrency(currentDebt)}
+                          </p>
+                        </div>
+                        <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800/80">
+                          <p className="text-slate-400 font-semibold">Nueva Deuda</p>
+                          <p className="font-mono font-black text-amber-300 text-xs mt-0.5">
+                            {formatCurrency(remainingDebt)}
+                          </p>
+                        </div>
+                        <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800/80 col-span-2 sm:col-span-1">
+                          <p className="text-slate-400 font-semibold">Crédito Liberado</p>
+                          <p className="font-mono font-black text-emerald-400 text-xs mt-0.5">
+                            +{formatCurrency(freedCredit)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {creditLimit > 0 && (
+                        <p className="text-[11px] text-slate-300 flex items-center justify-between pt-0.5">
+                          <span>Crédito disponible en tarjeta:</span>
+                          <span className="font-mono font-bold text-emerald-300">
+                            {formatCurrency(currentAvailable)} &rarr; {formatCurrency(newAvailable)}{' '}
+                            <span className="text-slate-500">
+                              / {formatCurrency(creditLimit)}
+                            </span>
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
           )}
 

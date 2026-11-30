@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Clock, Settings2 } from 'lucide-react';
 import { Card } from '../common/Card';
 import { LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useAllSnapshots, useCreateGlobalSnapshot } from '../../hooks/useAccounts';
 import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
 import { useTransactions } from '../../hooks/useTransactions';
 import { usePortfolioSummary } from '../../hooks/useInvestments';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getCreditCardDueInfo } from '../../utils/formatters';
 import { Link } from 'react-router-dom';
+import { TransactionModal } from './TransactionModal';
 
 export const Dashboard = () => {
   const { data: accounts = [], isLoading: accountsLoading, error: accountsError } = useAccounts();
@@ -22,6 +23,7 @@ export const Dashboard = () => {
   const [selectedFrequency, setSelectedFrequency] = useState<'MONTHLY' | 'FIFTEEN_DAYS'>('FIFTEEN_DAYS');
   const [snapshotFeedback, setSnapshotFeedback] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [payingCreditCardId, setPayingCreditCardId] = useState<string | number | null>(null);
 
   if (accountsLoading || debtorsLoading || ticketsLoading || snapshotsLoading) {
     return <LoadingSpinner text="Cargando Inteligencia Financiera..." />;
@@ -38,11 +40,20 @@ export const Dashboard = () => {
   }
 
   // 1. DÉBITO, EFECTIVO Y LIQUIDEZ TOTAL
-  const liquidityAccounts = accounts.filter((a) => (a.type === 'DEBIT' || a.type === 'CASH') && a.active !== false);
+  const liquidityAccounts = accounts.filter(
+    (a) => (a.type === 'DEBIT' || a.type === 'CASH') && a.setAside !== true
+  );
+  const setAsideLiquidityAccounts = accounts.filter(
+    (a) => (a.type === 'DEBIT' || a.type === 'CASH') && a.setAside === true
+  );
   const totalLiquidityDebit = liquidityAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
+  const totalSetAsideLiquidity = setAsideLiquidityAccounts.reduce(
+    (sum, a) => sum + parseFloat(String(a.currentBalance || 0)),
+    0
+  );
 
   // 2. TARJETAS DE CRÉDITO
-  const creditAccounts = accounts.filter((a) => (a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD') && a.active !== false);
+  const creditAccounts = accounts.filter((a) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD');
   const creditDebtTotal = creditAccounts.reduce((sum, a) => {
     const used = a.usedCredit !== undefined ? parseFloat(String(a.usedCredit)) : parseFloat(String(a.currentBalance || 0));
     return sum + used;
@@ -63,7 +74,7 @@ export const Dashboard = () => {
   });
 
   // 4. INVERSIONES (Valor de portafolio consolidado: líquido + activos valorizados)
-  const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT' && a.active !== false);
+  const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
   const totalInvestmentBalance = portfolioSummary?.totalPortfolioValueMxn !== undefined
     ? Number(portfolioSummary.totalPortfolioValueMxn)
     : investmentAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
@@ -89,7 +100,7 @@ export const Dashboard = () => {
 
   if (dineroLibre < 0 || (avgLast3Snapshots !== null && avgLast3Snapshots > dineroLibre * 1.15)) {
     statusColor = 'red';
-    statusMessage = '⚠️ Alerta de Gasto Elevado: Tu dinero libre disponible disminuyó respecto al promedio de tus últimos 3 snapshots.';
+    statusMessage = 'Alerta de Gasto Elevado: Tu dinero libre disponible disminuyó respecto al promedio de tus últimos 3 snapshots.';
   } else if (previousSnapshotAmount !== null && dineroLibre < previousSnapshotAmount) {
     statusColor = 'orange';
     statusMessage = 'Menor dinero libre disponible respecto al snapshot previo';
@@ -199,7 +210,7 @@ export const Dashboard = () => {
             </h2>
 
             <p className="text-xs font-semibold text-slate-300 max-w-xl">
-              Es el dinero disponible libre calculado sumando tu liquidez en Débito y Efectivo ({formatCurrency(totalLiquidityDebit)}) más lo pendiente por cobrar ({formatCurrency(totalPendingReceivable)}), menos tus deudas en Tarjetas de Crédito ({formatCurrency(creditDebtTotal)}).
+              Es el dinero disponible libre calculado sumando tu liquidez disponible en Débito y Efectivo ({formatCurrency(totalLiquidityDebit)}), excluyendo fondos apartados ({formatCurrency(totalSetAsideLiquidity)}), más lo pendiente por cobrar ({formatCurrency(totalPendingReceivable)}), menos tus deudas en Tarjetas de Crédito ({formatCurrency(creditDebtTotal)}).
             </p>
 
             <div
@@ -273,7 +284,10 @@ export const Dashboard = () => {
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-400 truncate">Dinero Total en Liquidez</p>
             <p className="text-xl sm:text-2xl font-black text-white truncate">{formatCurrency(totalLiquidityDebit)}</p>
-            <p className="text-[10px] text-slate-400 font-semibold truncate">{liquidityAccounts.length} cuenta(s) en liquidez</p>
+            <p className="text-[10px] text-slate-400 font-semibold truncate">{liquidityAccounts.length} cuenta(s) disponibles</p>
+            <p className="text-[10px] text-amber-300/80 font-semibold truncate">
+              Apartado (no incluido): {formatCurrency(totalSetAsideLiquidity)}
+            </p>
           </div>
           <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl flex-shrink-0 ml-2">
             <Banknote className="w-6 h-6" />
@@ -323,6 +337,227 @@ export const Dashboard = () => {
           </div>
         </Link>
       </div>
+
+      {/* FECHAS LÍMITE DE PAGO Y CONTROL DE TARJETAS DE CRÉDITO */}
+      <Card
+        title="Fechas Límite de Pago — Tarjetas de Crédito"
+        subtitle={
+          creditAccounts.length > 0
+            ? `${creditAccounts.length} tarjeta(s) registrada(s) • Deuda acumulada: ${formatCurrency(creditDebtTotal)}`
+            : 'Control de vencimientos y liberación de línea de crédito'
+        }
+        headerAction={
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
+              Rojo: &le; 3 días
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              Amarillo: 4 a 6 días
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Verde: &gt; 6 días
+            </span>
+          </div>
+        }
+      >
+        {creditAccounts.length === 0 ? (
+          <div className="py-6 text-center space-y-2">
+            <CreditCard className="w-8 h-8 text-slate-600 mx-auto" />
+            <p className="text-xs text-slate-400 font-medium">
+              No tienes tarjetas de crédito registradas actualmente.
+            </p>
+            <Link
+              to="/accounts?type=CREDIT"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300"
+            >
+              <span>Registrar tarjeta de crédito</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[...creditAccounts]
+              .sort((a, b) => {
+                const infoA = getCreditCardDueInfo(a.paymentDueDay, a.currentBalance);
+                const infoB = getCreditCardDueInfo(b.paymentDueDay, b.currentBalance);
+                if (infoA && infoB) return infoA.daysRemaining - infoB.daysRemaining;
+                if (infoA) return -1;
+                if (infoB) return 1;
+                return 0;
+              })
+              .map((card) => {
+                const usedDebt =
+                  card.usedCredit !== undefined
+                    ? parseFloat(String(card.usedCredit || 0))
+                    : parseFloat(String(card.currentBalance || 0));
+                const creditLimit = card.creditLimit ? parseFloat(String(card.creditLimit)) : 0;
+                const availableCredit = Math.max(0, creditLimit - usedDebt);
+                const utilizationPct =
+                  creditLimit > 0 ? Math.min(100, Math.max(0, (usedDebt / creditLimit) * 100)) : 0;
+                const dueInfo = getCreditCardDueInfo(card.paymentDueDay, usedDebt);
+
+                const borderColors = !dueInfo
+                  ? 'border-slate-800 bg-slate-900/75'
+                  : dueInfo.urgency === 'red'
+                  ? 'border-rose-500/50 bg-rose-950/20'
+                  : dueInfo.urgency === 'yellow'
+                  ? 'border-amber-500/45 bg-amber-950/15'
+                  : 'border-emerald-500/35 bg-emerald-950/10';
+
+                const badgeColors = !dueInfo
+                  ? 'bg-slate-800 text-slate-300 border-slate-700'
+                  : dueInfo.urgency === 'red'
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                  : dueInfo.urgency === 'yellow'
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+
+                const dotColor = !dueInfo
+                  ? 'bg-slate-400'
+                  : dueInfo.urgency === 'red'
+                  ? 'bg-rose-500 animate-pulse'
+                  : dueInfo.urgency === 'yellow'
+                  ? 'bg-amber-400'
+                  : 'bg-emerald-400';
+
+                return (
+                  <div
+                    key={card.id}
+                    className={`rounded-2xl p-4 border transition flex flex-col justify-between gap-3 ${borderColors}`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="p-2 rounded-xl bg-slate-900/90 border border-slate-800 text-amber-400 flex-shrink-0">
+                            <CreditCard className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-black text-white truncate">{card.name}</h4>
+                            <p className="text-[11px] text-slate-400 font-semibold">
+                              {card.cutOffDay
+                                ? `Corte: día ${card.cutOffDay} • `
+                                : ''}
+                              {card.paymentDueDay
+                                ? `Límite: día ${card.paymentDueDay}`
+                                : 'Sin fecha límite configurada'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold border flex-shrink-0 ${badgeColors}`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+                          {dueInfo ? dueInfo.countdownText : 'Configurar fecha'}
+                        </span>
+                      </div>
+
+                      {/* Detalle de Fecha Límite */}
+                      {dueInfo ? (
+                        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+                          <span className="text-slate-400 font-semibold flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Próximo pago límite:</span>
+                          </span>
+                          <span className="font-mono font-extrabold text-white">
+                            {dueInfo.nextDueDate}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-400 font-medium">
+                            Asigna el día límite de pago en Cuentas
+                          </span>
+                          <Link
+                            to="/accounts?type=CREDIT"
+                            className="text-amber-400 hover:text-amber-300 font-extrabold inline-flex items-center gap-1"
+                          >
+                            <Settings2 className="w-3.5 h-3.5" />
+                            <span>Configurar</span>
+                          </Link>
+                        </div>
+                      )}
+
+                      {/* Deuda vs Disponible */}
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="p-2.5 rounded-xl bg-slate-950/50 border border-slate-800/70">
+                          <p className="text-[10px] uppercase font-bold text-slate-400">
+                            Deuda Actual
+                          </p>
+                          <p
+                            className={`font-mono font-black text-sm mt-0.5 ${
+                              usedDebt > 0 ? 'text-rose-400' : 'text-emerald-400'
+                            }`}
+                          >
+                            {formatCurrency(usedDebt, card.currency)}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-950/50 border border-slate-800/70">
+                          <p className="text-[10px] uppercase font-bold text-slate-400">
+                            Crédito Disponible
+                          </p>
+                          <p className="font-mono font-black text-sm text-emerald-400 mt-0.5">
+                            {creditLimit > 0
+                              ? formatCurrency(availableCredit, card.currency)
+                              : 'Sin límite'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {creditLimit > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                            <span>Uso de línea ({utilizationPct.toFixed(0)}%)</span>
+                            <span className="font-mono">
+                              Límite: {formatCurrency(creditLimit, card.currency)}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden border border-slate-800">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                utilizationPct > 75
+                                  ? 'bg-rose-500'
+                                  : utilizationPct > 40
+                                  ? 'bg-amber-400'
+                                  : 'bg-emerald-400'
+                              }`}
+                              style={{ width: `${utilizationPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                      {usedDebt <= 0 ? (
+                        <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Al corriente (Sin deuda)</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-slate-400">
+                          Libera crédito al abonar
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setPayingCreditCardId(card.id)}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold transition flex items-center gap-1.5"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Pagar Tarjeta</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </Card>
 
       {/* Tablas Principales */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -553,6 +788,18 @@ export const Dashboard = () => {
           </div>
         </div>
       )}
+      {/* MODAL: PAGAR TARJETA DE CRÉDITO */}
+      <TransactionModal
+        isOpen={payingCreditCardId !== null}
+        initialType="TRANSFER"
+        initialCreditCardId={payingCreditCardId}
+        onClose={() => setPayingCreditCardId(null)}
+        onSuccess={(msg) => {
+          setPayingCreditCardId(null);
+          setSnapshotFeedback(msg);
+          setTimeout(() => setSnapshotFeedback(null), 4000);
+        }}
+      />
     </div>
   );
 };

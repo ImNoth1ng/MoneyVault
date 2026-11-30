@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountService } from '../services/accountService';
-import { Account } from '../types';
+import { Account, AccountDefaultType } from '../types';
 
 export const useAccounts = () => {
   return useQuery({
@@ -44,6 +44,28 @@ export const useUpdateAccount = () => {
       queryClient.invalidateQueries({ queryKey: ['balance-snapshots'] });
       queryClient.invalidateQueries({ queryKey: ['investments'] });
       queryClient.invalidateQueries({ queryKey: ['investments-summary'] });
+    },
+  });
+};
+
+export const useSetDefaultAccount = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      defaultType,
+      enabled,
+    }: {
+      id: string | number;
+      defaultType: AccountDefaultType;
+      enabled: boolean;
+    }) =>
+      enabled
+        ? accountService.setDefault(id, defaultType)
+        : accountService.clearDefault(id, defaultType),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
     },
   });
 };

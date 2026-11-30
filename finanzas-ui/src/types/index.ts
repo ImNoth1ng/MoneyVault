@@ -7,6 +7,12 @@ export enum AccountType {
   INVESTMENT = 'INVESTMENT',
 }
 
+export type AccountDefaultType =
+  | 'EXPENSE'
+  | 'INCOME'
+  | 'TRANSFER_SOURCE'
+  | 'TRANSFER_DESTINATION';
+
 export enum TransactionType {
   INCOME = 'INCOME',
   EXPENSE = 'EXPENSE',
@@ -83,8 +89,14 @@ export interface Account {
   currentBalance: string | number;
   creditLimit?: string | number | null;
   usedCredit?: string | number;
+  cutOffDay?: number | null;
+  paymentDueDay?: number | null;
   currency: string;
-  active?: boolean;
+  setAside?: boolean;
+  defaultExpense?: boolean;
+  defaultIncome?: boolean;
+  defaultTransferSource?: boolean;
+  defaultTransferDestination?: boolean;
 
   // Desglose de billetes en efectivo
   b1000Count?: number;
@@ -379,4 +391,3 @@ export interface PortfolioSummary {
   brokers: BrokerSummary[];
   allocation: AssetAllocation[];
 }
-
