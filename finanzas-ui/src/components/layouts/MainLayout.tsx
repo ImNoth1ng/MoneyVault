@@ -3,6 +3,7 @@ import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCa
 import { useAuthStore } from '../../store/authStore';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChangePasswordModal } from '../features/ChangePasswordModal';
+import packageMetadata from '../../../package.json';
 
 interface NavItem {
   icon: ReactNode;
@@ -138,6 +139,17 @@ export const MainLayout = () => {
             <LogOut className="w-4 h-4" />
             {isSidebarOpen && <span>Cerrar sesión</span>}
           </button>
+          <div
+            className={`pt-2 border-t border-slate-800 text-[10px] text-slate-500 ${
+              isSidebarOpen ? 'text-left' : 'text-center'
+            }`}
+            title={`${packageMetadata.versionName} · v${packageMetadata.version}`}
+          >
+            <span className="font-bold text-slate-400">v{packageMetadata.version}</span>
+            {isSidebarOpen && (
+              <span className="ml-2 font-semibold">{packageMetadata.versionName}</span>
+            )}
+          </div>
         </div>
       </aside>
 
