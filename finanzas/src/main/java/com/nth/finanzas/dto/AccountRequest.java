@@ -31,11 +31,20 @@ public class AccountRequest {
     @Schema(description = "Límite de crédito si aplica", example = "15000.00", nullable = true)
     private BigDecimal creditLimit;
 
+    @Schema(description = "Día de corte mensual (1 al 31) para tarjetas de crédito", example = "5", nullable = true)
+    private Integer cutOffDay;
+
+    @Schema(description = "Día límite de pago mensual (1 al 31) para tarjetas de crédito", example = "25", nullable = true)
+    private Integer paymentDueDay;
+
     @NotBlank(message = "La moneda es obligatoria")
     @Schema(description = "Moneda ISO o abreviatura usada en la cuenta", example = "MXN")
     @Size(min = 3, max = 10, message = "La moneda debe tener entre 3 y 10 caracteres")
     @Builder.Default
     private String currency = "MXN";
+
+    @Schema(description = "Indica si el saldo está apartado y no se suma al dinero disponible del Dashboard")
+    private Boolean setAside;
 
     @Schema(description = "Cantidad de billetes de $1000 MXN", example = "5")
     private Integer b1000Count;

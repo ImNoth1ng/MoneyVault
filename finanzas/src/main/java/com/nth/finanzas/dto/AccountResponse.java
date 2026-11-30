@@ -23,8 +23,22 @@ public class AccountResponse {
     private BigDecimal creditLimit;
     @Schema(description = "Crédito utilizado / deuda actual", example = "5000.00", nullable = true)
     private BigDecimal usedCredit;
+    @Schema(description = "Día de corte mensual (1 al 31) para tarjetas de crédito", example = "5", nullable = true)
+    private Integer cutOffDay;
+    @Schema(description = "Día límite de pago mensual (1 al 31) para tarjetas de crédito", example = "25", nullable = true)
+    private Integer paymentDueDay;
     @Schema(description = "Moneda usada", example = "MXN")
     private String currency;
+    @Schema(description = "Indica si el saldo está apartado y no se suma al dinero disponible")
+    private Boolean setAside;
+    @Schema(description = "Cuenta predeterminada para gastos")
+    private Boolean defaultExpense;
+    @Schema(description = "Cuenta predeterminada para ingresos")
+    private Boolean defaultIncome;
+    @Schema(description = "Cuenta predeterminada de origen para transferencias")
+    private Boolean defaultTransferSource;
+    @Schema(description = "Cuenta predeterminada de destino para transferencias")
+    private Boolean defaultTransferDestination;
     @Schema(description = "Cantidad de billetes de $1000", example = "5")
     private Integer b1000Count;
     @Schema(description = "Cantidad de billetes de $500", example = "10")

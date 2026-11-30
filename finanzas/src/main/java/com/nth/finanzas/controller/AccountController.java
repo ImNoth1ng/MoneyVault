@@ -2,6 +2,7 @@ package com.nth.finanzas.controller;
 
 import com.nth.finanzas.dto.AccountRequest;
 import com.nth.finanzas.dto.AccountResponse;
+import com.nth.finanzas.dto.AccountDefaultType;
 import com.nth.finanzas.service.AccountService;
 import com.nth.finanzas.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,26 @@ public class AccountController {
             @Valid @RequestBody AccountRequest request) {
         Long userId = SecurityUtil.getCurrentUserId();
         AccountResponse response = accountService.updateAccount(userId, id, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{id}/default/{defaultType}")
+    @Operation(summary = "Establecer cuenta predeterminada", description = "Establece esta cuenta como predeterminada para el tipo de movimiento indicado.")
+    public ResponseEntity<AccountResponse> setDefaultAccount(
+            @PathVariable Long id,
+            @PathVariable AccountDefaultType defaultType) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        AccountResponse response = accountService.setDefaultAccount(userId, id, defaultType);
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{id}/default/{defaultType}")
+    @Operation(summary = "Quitar cuenta predeterminada", description = "Quita esta cuenta como predeterminada para el tipo de movimiento indicado.")
+    public ResponseEntity<AccountResponse> clearDefaultAccount(
+            @PathVariable Long id,
+            @PathVariable AccountDefaultType defaultType) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        AccountResponse response = accountService.clearDefaultAccount(userId, id, defaultType);
         return ResponseEntity.ok(response);
     }
 

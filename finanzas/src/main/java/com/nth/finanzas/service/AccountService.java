@@ -2,6 +2,7 @@ package com.nth.finanzas.service;
 
 import com.nth.finanzas.dto.AccountRequest;
 import com.nth.finanzas.dto.AccountResponse;
+import com.nth.finanzas.dto.AccountDefaultType;
 import com.nth.finanzas.model.Account;
 import com.nth.finanzas.model.BalanceSnapshot;
 import com.nth.finanzas.model.User;
@@ -10,6 +11,7 @@ import com.nth.finanzas.repository.BalanceSnapshotRepository;
 import com.nth.finanzas.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,7 +36,10 @@ public class AccountService {
                 .type(Account.AccountType.valueOf(request.getType()))
                 .currentBalance(request.getCurrentBalance() != null ? request.getCurrentBalance() : BigDecimal.ZERO)
                 .creditLimit(request.getCreditLimit())
+                .cutOffDay(sanitizeDayOfMonth(request.getCutOffDay()))
+                .paymentDueDay(sanitizeDayOfMonth(request.getPaymentDueDay()))
                 .currency(request.getCurrency() != null ? request.getCurrency() : "MXN")
+                .setAside(Boolean.TRUE.equals(request.getSetAside()))
                 .b1000Count(request.getB1000Count())
                 .b500Count(request.getB500Count())
                 .b200Count(request.getB200Count())
@@ -77,12 +82,51 @@ public class AccountService {
         return mapToResponse(updatedAccount);
     }
 
+    @Transactional
+    public AccountResponse setDefaultAccount(Long userId, Long accountId, AccountDefaultType defaultType) {
+        Account account = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
+
+        List<Account> userAccounts = accountRepository.findByUserId(userId);
+        for (Account userAccount : userAccounts) {
+            setDefaultValue(userAccount, defaultType, userAccount.getId().equals(accountId));
+        }
+        accountRepository.saveAll(userAccounts);
+
+        return mapToResponse(account);
+    }
+
+    @Transactional
+    public AccountResponse clearDefaultAccount(Long userId, Long accountId, AccountDefaultType defaultType) {
+        Account account = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
+
+        setDefaultValue(account, defaultType, false);
+        return mapToResponse(accountRepository.save(account));
+    }
+
+    private void setDefaultValue(Account account, AccountDefaultType defaultType, boolean value) {
+        switch (defaultType) {
+            case EXPENSE -> account.setDefaultExpense(value);
+            case INCOME -> account.setDefaultIncome(value);
+            case TRANSFER_SOURCE -> account.setDefaultTransferSource(value);
+            case TRANSFER_DESTINATION -> account.setDefaultTransferDestination(value);
+        }
+    }
+
     private void updateAccountFields(Account account, AccountRequest request) {
         if (request.getName() != null) account.setName(request.getName());
         if (request.getType() != null) account.setType(Account.AccountType.valueOf(request.getType()));
         if (request.getCreditLimit() != null) account.setCreditLimit(request.getCreditLimit());
+        if (request.getCutOffDay() != null) {
+            account.setCutOffDay(sanitizeDayOfMonth(request.getCutOffDay()));
+        }
+        if (request.getPaymentDueDay() != null) {
+            account.setPaymentDueDay(sanitizeDayOfMonth(request.getPaymentDueDay()));
+        }
         if (request.getCurrentBalance() != null) account.setCurrentBalance(request.getCurrentBalance());
         if (request.getCurrency() != null) account.setCurrency(request.getCurrency());
+        if (request.getSetAside() != null) account.setSetAside(request.getSetAside());
 
         if (request.getB1000Count() != null) account.setB1000Count(request.getB1000Count());
         if (request.getB500Count() != null) account.setB500Count(request.getB500Count());
@@ -90,6 +134,13 @@ public class AccountService {
         if (request.getB100Count() != null) account.setB100Count(request.getB100Count());
         if (request.getB50Count() != null) account.setB50Count(request.getB50Count());
         if (request.getB20Count() != null) account.setB20Count(request.getB20Count());
+    }
+
+    private Integer sanitizeDayOfMonth(Integer day) {
+        if (day == null || day <= 0) {
+            return null;
+        }
+        return Math.min(31, Math.max(1, day));
     }
 
     public void deleteAccount(Long userId, Long accountId) {
@@ -138,7 +189,14 @@ public class AccountService {
                 .currentBalance(account.getCurrentBalance())
                 .creditLimit(account.getCreditLimit())
                 .usedCredit(account.getType() == Account.AccountType.CREDIT ? account.getCurrentBalance() : null)
+                .cutOffDay(account.getCutOffDay())
+                .paymentDueDay(account.getPaymentDueDay())
                 .currency(account.getCurrency())
+                .setAside(Boolean.TRUE.equals(account.getSetAside()))
+                .defaultExpense(Boolean.TRUE.equals(account.getDefaultExpense()))
+                .defaultIncome(Boolean.TRUE.equals(account.getDefaultIncome()))
+                .defaultTransferSource(Boolean.TRUE.equals(account.getDefaultTransferSource()))
+                .defaultTransferDestination(Boolean.TRUE.equals(account.getDefaultTransferDestination()))
                 .b1000Count(account.getB1000Count())
                 .b500Count(account.getB500Count())
                 .b200Count(account.getB200Count())

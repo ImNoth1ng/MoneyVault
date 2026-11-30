@@ -38,9 +38,32 @@ public class Account {
     @Column(precision = 19, scale = 4)
     private BigDecimal creditLimit;
 
+    // Día de corte del mes (1 al 31) - exclusivo para tarjetas de crédito
+    @Column(name = "cut_off_day")
+    private Integer cutOffDay;
+
+    // Día límite de pago del mes (1 al 31) - exclusivo para tarjetas de crédito
+    @Column(name = "payment_due_day")
+    private Integer paymentDueDay;
+
     @Column(length = 10, nullable = false)
     @Builder.Default
     private String currency = "MXN";
+
+    @Column(name = "set_aside")
+    private Boolean setAside;
+
+    @Column(name = "default_expense")
+    private Boolean defaultExpense;
+
+    @Column(name = "default_income")
+    private Boolean defaultIncome;
+
+    @Column(name = "default_transfer_source")
+    private Boolean defaultTransferSource;
+
+    @Column(name = "default_transfer_destination")
+    private Boolean defaultTransferDestination;
 
     @Column(name = "b1000_count")
     private Integer b1000Count;
