@@ -76,9 +76,9 @@ public class FinancialSummaryService {
         return account.getType() != null;
     }
 
-    /** Punto de extensión: tickets que no cuentan como por cobrar inmediato (a abonos) se excluyen aquí. */
+    /** Los tickets a abonos se cobran en partes: no cuentan como por cobrar inmediato en el dinero libre. */
     static boolean countsTowardsReceivable(DebtTicket ticket) {
-        return true;
+        return !ticket.isInstallment();
     }
 
     private static BigDecimal nz(BigDecimal v) {

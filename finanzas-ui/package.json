@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.3.0",
-  "versionName": "Amber Plum",
+  "version": "0.4.0",
+  "versionName": "Ripe Mango",
   "type": "module",
   "scripts": {
     "dev": "vite",

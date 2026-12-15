@@ -1,5 +1,5 @@
 import apiClient from '../lib/apiClient';
-import { Debtor, DebtTicket, TicketItem } from '../types';
+import { Debtor, DebtTicket, DebtTicketPayload, DebtTicketPayment, InstallmentPaymentRequest } from '../types';
 
 const client = apiClient.getClient();
 
@@ -45,22 +45,14 @@ export const ticketService = {
     return data;
   },
 
-  create: async (ticket: {
-    debtorId: string | number;
-    description: string;
-    items: TicketItem[];
-  }): Promise<DebtTicket> => {
+  create: async (ticket: DebtTicketPayload): Promise<DebtTicket> => {
     const { data } = await client.post<DebtTicket>('/debt-tickets', ticket);
     return data;
   },
 
   update: async (
     id: string | number,
-    ticket: {
-      debtorId: string | number;
-      description: string;
-      items: TicketItem[];
-    }
+    ticket: DebtTicketPayload
   ): Promise<DebtTicket> => {
     const { data } = await client.put<DebtTicket>(`/debt-tickets/${id}`, ticket);
     return data;
@@ -78,5 +70,20 @@ export const ticketService = {
 
   delete: async (id: string | number): Promise<void> => {
     await client.delete(`/debt-tickets/${id}`);
+  },
+
+  addPayment: async (id: string | number, payment: InstallmentPaymentRequest): Promise<DebtTicket> => {
+    const { data } = await client.post<DebtTicket>(`/debt-tickets/${id}/payments`, payment);
+    return data;
+  },
+
+  getPayments: async (id: string | number): Promise<DebtTicketPayment[]> => {
+    const { data } = await client.get<DebtTicketPayment[]>(`/debt-tickets/${id}/payments`);
+    return data;
+  },
+
+  deletePayment: async (id: string | number, paymentId: string | number): Promise<DebtTicket> => {
+    const { data } = await client.delete<DebtTicket>(`/debt-tickets/${id}/payments/${paymentId}`);
+    return data;
   },
 };

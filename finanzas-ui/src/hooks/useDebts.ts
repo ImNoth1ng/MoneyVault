@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { debtorService, ticketService } from '../services/debtService';
-import { TicketItem } from '../types';
+import { DebtTicketPayload, InstallmentPaymentRequest } from '../types';
 
 export const useDebtors = () => {
   return useQuery({
@@ -53,8 +53,7 @@ export const useDebtTickets = () => {
 export const useCreateDebtTicket = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ticket: { debtorId: string | number; description: string; items: TicketItem[] }) =>
-      ticketService.create(ticket),
+    mutationFn: (ticket: DebtTicketPayload) => ticketService.create(ticket),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['debt-tickets'] });
       queryClient.invalidateQueries({ queryKey: ['debtors'] });
@@ -65,7 +64,7 @@ export const useCreateDebtTicket = () => {
 export const useUpdateTicket = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ticket }: { id: string | number; ticket: { debtorId: string | number; description: string; items: TicketItem[] } }) =>
+    mutationFn: ({ id, ticket }: { id: string | number; ticket: DebtTicketPayload }) =>
       ticketService.update(id, ticket),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['debt-tickets'] });
@@ -112,5 +111,31 @@ export const useDeleteTicket = () => {
       queryClient.invalidateQueries({ queryKey: ['debtors'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
     },
+  });
+};
+
+/** Invalida todo lo que cambia al registrar/eliminar un abono (saldos, movimientos, tickets). */
+const invalidateAfterInstallment = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['debt-tickets'] });
+  queryClient.invalidateQueries({ queryKey: ['debtors'] });
+  queryClient.invalidateQueries({ queryKey: ['accounts'] });
+  queryClient.invalidateQueries({ queryKey: ['transactions'] });
+};
+
+export const useAddTicketPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ticketId, payment }: { ticketId: string | number; payment: InstallmentPaymentRequest }) =>
+      ticketService.addPayment(ticketId, payment),
+    onSuccess: () => invalidateAfterInstallment(queryClient),
+  });
+};
+
+export const useDeleteTicketPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ticketId, paymentId }: { ticketId: string | number; paymentId: string | number }) =>
+      ticketService.deletePayment(ticketId, paymentId),
+    onSuccess: () => invalidateAfterInstallment(queryClient),
   });
 };

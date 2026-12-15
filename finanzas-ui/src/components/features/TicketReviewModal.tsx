@@ -17,6 +17,9 @@ export const TicketReviewModal = ({ ticket, debtorName, onClose }: TicketReviewM
   const total = Number(ticket.totalAmount) || 0;
   const items = ticket.items || [];
   const isPaid = Boolean(ticket.isPaid || ticket.status === 'PAID');
+  const isInstallment = ticket.ticketType === 'INSTALLMENT';
+  const paidSoFar = Number(ticket.paidAmount) || 0;
+  const remaining = isInstallment ? Number(ticket.remainingAmount ?? total - paidSoFar) || 0 : total;
 
   const generateShareText = () => {
     let text = `📋 *RECORDATORIO DE PAGO - MONEYVAULT*\n`;
@@ -28,7 +31,13 @@ export const TicketReviewModal = ({ ticket, debtorName, onClose }: TicketReviewM
       text += `• ${item.concept}: ${formatCurrency(Number(item.amount) || 0)}\n`;
     });
 
-    text += `\n💰 *TOTAL A PAGAR:* ${formatCurrency(total)}\n`;
+    if (isInstallment) {
+      text += `\n💰 *TOTAL DEL PRÉSTAMO:* ${formatCurrency(total)}\n`;
+      text += `✅ *Abonado:* ${formatCurrency(paidSoFar)} (${(ticket.payments ?? []).length} abono(s))\n`;
+      text += `⏳ *Restante:* ${formatCurrency(remaining)}\n`;
+    } else {
+      text += `\n💰 *TOTAL A PAGAR:* ${formatCurrency(total)}\n`;
+    }
     text += `----------------------------------------\n`;
     text += `Por favor confirma la recepción de este recordatorio o avísame cuando realices la transferencia. ¡Gracias!`;
     return text;
@@ -142,8 +151,13 @@ export const TicketReviewModal = ({ ticket, debtorName, onClose }: TicketReviewM
                   <DollarSign className="w-3.5 h-3.5" /> TOTAL A LIQUIDAR
                 </p>
                 <p className="text-xl sm:text-2xl font-black text-white tracking-tight mt-0.5 leading-none">
-                  {formatCurrency(total)}
+                  {formatCurrency(isInstallment ? remaining : total)}
                 </p>
+                {isInstallment && (
+                  <p className="text-[10px] text-slate-300 font-semibold mt-1">
+                    Restante de {formatCurrency(total)} • Abonado {formatCurrency(paidSoFar)}
+                  </p>
+                )}
               </div>
               <div className="text-right text-[9px] text-slate-400 font-medium hidden sm:block">
                 <span className="block text-emerald-400 font-bold">MoneyVault</span>

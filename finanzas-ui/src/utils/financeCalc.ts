@@ -24,8 +24,10 @@ export const countsTowardsFreeMoney = (a: Account) => Boolean(a.type);
 
 export const isTicketPaid = (t: DebtTicket) => Boolean(t.isPaid || t.status === 'PAID');
 
-/** Tickets que cuentan como "por cobrar" inmediato en el dinero libre. */
-export const countsTowardsReceivable = (t: DebtTicket) => !isTicketPaid(t);
+export const isInstallmentTicket = (t: DebtTicket) => t.ticketType === 'INSTALLMENT';
+
+/** Tickets que cuentan como "por cobrar" inmediato en el dinero libre (los de abonos no cuentan). */
+export const countsTowardsReceivable = (t: DebtTicket) => !isTicketPaid(t) && !isInstallmentTicket(t);
 
 export interface FinancialSummary {
   liquidityAccounts: Account[];
@@ -34,6 +36,9 @@ export interface FinancialSummary {
   investmentAccounts: Account[];
   rewardsAccounts: Account[];
   pendingTickets: DebtTicket[];
+  installmentTickets: DebtTicket[];
+  installmentPaid: number;
+  installmentRemaining: number;
   liquidity: number;
   setAsideLiquidity: number;
   creditDebt: number;
@@ -50,6 +55,10 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
   const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
   const rewardsAccounts = accounts.filter((a) => a.type === 'REWARDS');
   const pendingTickets = tickets.filter(countsTowardsReceivable);
+  // Por cobrar a pagos: se muestra aparte y no suma al dinero libre
+  const installmentTickets = tickets.filter((t) => isInstallmentTicket(t) && !isTicketPaid(t));
+  const installmentPaid = sum(installmentTickets, (t) => t.paidAmount);
+  const installmentRemaining = sum(installmentTickets, (t) => t.remainingAmount ?? t.totalAmount);
 
   const liquidity = sum(liquidityAccounts, (a) => a.currentBalance);
   const setAsideLiquidity = sum(setAsideAccounts, (a) => a.currentBalance);
@@ -63,6 +72,9 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
     investmentAccounts,
     rewardsAccounts,
     pendingTickets,
+    installmentTickets,
+    installmentPaid,
+    installmentRemaining,
     liquidity,
     setAsideLiquidity,
     creditDebt,

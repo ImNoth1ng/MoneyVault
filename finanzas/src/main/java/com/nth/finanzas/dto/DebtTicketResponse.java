@@ -28,4 +28,8 @@ public class DebtTicketResponse {
     private Boolean isPaid;
     @Schema(description = "Ítems que componen el ticket")
     private List<TicketItemResponse> items;
+    private String ticketType;
+    private BigDecimal paidAmount;
+    private BigDecimal remainingAmount;
+    private List<DebtTicketPaymentResponse> payments;
 }

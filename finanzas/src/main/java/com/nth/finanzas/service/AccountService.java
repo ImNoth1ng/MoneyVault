@@ -6,6 +6,7 @@ import com.nth.finanzas.dto.AccountDefaultType;
 import com.nth.finanzas.model.Account;
 import com.nth.finanzas.model.User;
 import com.nth.finanzas.repository.AccountRepository;
+import com.nth.finanzas.repository.DebtTicketPaymentRepository;
 import com.nth.finanzas.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
     private final BalanceSnapshotService balanceSnapshotService;
+    private final DebtTicketPaymentRepository debtTicketPaymentRepository;
 
     public AccountResponse createAccount(Long userId, AccountRequest request) {
         User user = userRepository.findById(userId)
@@ -180,6 +182,8 @@ public class AccountService {
                 .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
         // Conservar el histórico: los snapshots quedan desvinculados con el nombre de la cuenta
         balanceSnapshotService.detachSnapshotsFromAccount(account);
+        // Los abonos de tickets conservan el nombre de la cuenta y se desvinculan
+        debtTicketPaymentRepository.detachFromAccount(account.getId());
         account.getSnapshots().clear();
         accountRepository.delete(account);
     }

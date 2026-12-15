@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Clock, Settings2, Gift } from 'lucide-react';
+import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Clock, Settings2, Gift, HandCoins } from 'lucide-react';
 import { Card } from '../common/Card';
 import { LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useAllSnapshots, useCreateGlobalSnapshot } from '../../hooks/useAccounts';
@@ -332,10 +332,28 @@ export const Dashboard = () => {
       </div>
 
       {/* FUERA DEL DINERO LIBRE: saldos que se muestran pero no son liquidez */}
-      {rewardsAccounts.length > 0 && (
+      {(rewardsAccounts.length > 0 || summary.installmentTickets.length > 0) && (
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fuera del Dinero Libre</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {summary.installmentTickets.length > 0 && (
+              <Link
+                to="/debtors"
+                className="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/20 flex items-center justify-between hover:border-amber-500/40 transition"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-400 truncate">Por Cobrar a Pagos</p>
+                  <p className="text-xl sm:text-2xl font-mono font-black text-white truncate">{formatCurrency(summary.installmentRemaining)}</p>
+                  <p className="text-[10px] text-slate-400 font-semibold truncate">
+                    Ya pagado {formatCurrency(summary.installmentPaid)} • {summary.installmentTickets.length} ticket(s)
+                  </p>
+                </div>
+                <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl flex-shrink-0 ml-2">
+                  <HandCoins className="w-6 h-6" />
+                </div>
+              </Link>
+            )}
+            {rewardsAccounts.length > 0 && (
             <Link
               to="/accounts?type=REWARDS"
               className="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/20 flex items-center justify-between hover:border-amber-500/40 transition"
@@ -355,6 +373,7 @@ export const Dashboard = () => {
                 <Gift className="w-6 h-6" />
               </div>
             </Link>
+            )}
           </div>
         </div>
       )}

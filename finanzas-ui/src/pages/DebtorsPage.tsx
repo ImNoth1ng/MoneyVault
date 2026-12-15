@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Users, Plus, CheckCircle2, Trash2, Edit2, DollarSign, FileText, AlertCircle, RefreshCw, Zap, Play, RotateCcw, Share2 } from 'lucide-react';
+import { Users, Plus, CheckCircle2, Trash2, Edit2, DollarSign, FileText, AlertCircle, RefreshCw, Zap, Play, RotateCcw, Share2, HandCoins, History, Receipt, UserPlus } from 'lucide-react';
 import {
   useDebtors,
   useCreateDebtor,
@@ -10,8 +10,11 @@ import {
   useUpdateTicket,
   useMarkTicketPaid,
   useDeleteTicket,
+  useDeleteTicketPayment,
 } from '../hooks/useDebts';
-import { Debtor, DebtTicket, TicketItem } from '../types';
+import { Debtor, DebtTicket, DebtTicketPayment, TicketItem, TicketKind } from '../types';
+import { InstallmentPaymentModal } from '../components/features/InstallmentPaymentModal';
+import { isInstallmentTicket, toNumber } from '../utils/financeCalc';
 import { formatCurrency } from '../utils/formatters';
 import { recurringService, RecurringServiceItem } from '../services/recurringService';
 import { TicketReviewModal } from '../components/features/TicketReviewModal';
@@ -29,9 +32,10 @@ export default function DebtorsPage() {
   const updateTicket = useUpdateTicket();
   const markPaid = useMarkTicketPaid();
   const deleteTicket = useDeleteTicket();
+  const deletePayment = useDeleteTicketPayment();
 
   // Tab State: tickets_pending | tickets_paid | debtors | recurring
-  const [activeTab, setActiveTab] = useState<'tickets_pending' | 'tickets_paid' | 'debtors' | 'recurring'>('tickets_pending');
+  const [activeTab, setActiveTab] = useState<'tickets_pending' | 'installments' | 'tickets_paid' | 'debtors' | 'recurring'>('tickets_pending');
 
   // Recurring services local state & editing
   const [recurringItems, setRecurringItems] = useState<RecurringServiceItem[]>(() => recurringService.getAll());
@@ -53,6 +57,15 @@ export default function DebtorsPage() {
   const [ticketDebtorId, setTicketDebtorId] = useState<string | number>('');
   const [ticketDescription, setTicketDescription] = useState('');
   const [ticketItems, setTicketItems] = useState<TicketItem[]>([{ concept: '', amount: '' }]);
+  const [ticketKind, setTicketKind] = useState<TicketKind>('STANDARD');
+  // Crear el deudor dentro del mismo modal del ticket
+  const NEW_DEBTOR = '__new__';
+  const [newDebtorName, setNewDebtorName] = useState('');
+  const [newDebtorContact, setNewDebtorContact] = useState('');
+
+  // Abonos
+  const [installmentTicket, setInstallmentTicket] = useState<DebtTicket | null>(null);
+  const [expandedHistory, setExpandedHistory] = useState<Record<string, boolean>>({});
 
   // Ficha de Cobro / Snapshot Review Modal
   const [reviewTicket, setReviewTicket] = useState<DebtTicket | null>(null);
@@ -123,11 +136,14 @@ export default function DebtorsPage() {
   };
 
   // Ticket Handlers
-  const handleOpenTicketModal = (debtorIdSelect?: string | number, ticketToEdit?: DebtTicket) => {
+  const handleOpenTicketModal = (debtorIdSelect?: string | number, ticketToEdit?: DebtTicket, kind: TicketKind = 'STANDARD') => {
+    setNewDebtorName('');
+    setNewDebtorContact('');
     if (ticketToEdit) {
       setEditingTicket(ticketToEdit);
       setTicketDebtorId(ticketToEdit.debtorId);
       setTicketDescription(ticketToEdit.description);
+      setTicketKind(ticketToEdit.ticketType === 'INSTALLMENT' ? 'INSTALLMENT' : 'STANDARD');
       setTicketItems(
         ticketToEdit.items && ticketToEdit.items.length > 0
           ? ticketToEdit.items.map((i) => ({
@@ -139,8 +155,9 @@ export default function DebtorsPage() {
       );
     } else {
       setEditingTicket(null);
-      setTicketDebtorId(debtorIdSelect || (debtors.length > 0 ? debtors[0].id : ''));
+      setTicketDebtorId(debtorIdSelect || (debtors.length > 0 ? debtors[0].id : NEW_DEBTOR));
       setTicketDescription('');
+      setTicketKind(kind);
       setTicketItems([{ concept: 'Préstamo principal', amount: '' }]);
     }
     setShowTicketModal(true);
@@ -163,8 +180,9 @@ export default function DebtorsPage() {
 
   const handleSaveTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ticketDebtorId) {
-      triggerFeedback('error', 'Selecciona un deudor.');
+    const creatingDebtor = ticketDebtorId === NEW_DEBTOR;
+    if (!ticketDebtorId || (creatingDebtor && newDebtorName.trim().length < 2)) {
+      triggerFeedback('error', creatingDebtor ? 'Escribe el nombre del nuevo deudor (mínimo 2 caracteres).' : 'Selecciona un deudor.');
       return;
     }
     if (!ticketDescription.trim()) {
@@ -178,7 +196,10 @@ export default function DebtorsPage() {
     }
 
     const payload = {
-      debtorId: ticketDebtorId,
+      debtorId: creatingDebtor ? null : ticketDebtorId,
+      newDebtorName: creatingDebtor ? newDebtorName.trim() : undefined,
+      newDebtorContact: creatingDebtor ? newDebtorContact.trim() || undefined : undefined,
+      ticketType: ticketKind,
       description: ticketDescription.trim(),
       items: validItems.map((i) => ({
         concept: i.concept.trim(),
@@ -222,6 +243,21 @@ export default function DebtorsPage() {
       triggerFeedback('success', 'Ticket movido nuevamente a Pendientes');
     } catch (err: any) {
       triggerFeedback('error', err.response?.data?.message || 'No se pudo actualizar el estado del ticket');
+    }
+  };
+
+  const handleDeletePayment = async (ticket: DebtTicket, payment: DebtTicketPayment) => {
+    if (
+      !window.confirm(
+        `¿Eliminar el abono de ${formatCurrency(toNumber(payment.amount))}? Se restará de ${payment.accountName || 'la cuenta'} y se borrará su movimiento de ingreso.`
+      )
+    )
+      return;
+    try {
+      await deletePayment.mutateAsync({ ticketId: ticket.id, paymentId: payment.id });
+      triggerFeedback('success', 'Abono eliminado y saldo revertido');
+    } catch (err: any) {
+      triggerFeedback('error', err.response?.data?.message || 'No se pudo eliminar el abono');
     }
   };
 
@@ -301,7 +337,9 @@ export default function DebtorsPage() {
 
   const handleChargeRecurringToTicket = async (rec: RecurringServiceItem) => {
     try {
-      const openTicket = tickets.find((t) => String(t.debtorId) === String(rec.debtorId) && !isTicketPaid(t));
+      const openTicket = tickets.find(
+        (t) => String(t.debtorId) === String(rec.debtorId) && !isTicketPaid(t) && !isInstallmentTicket(t)
+      );
 
       if (openTicket) {
         const existingItems = openTicket.items.map((i) => ({
@@ -335,9 +373,15 @@ export default function DebtorsPage() {
   };
 
   // Filtered lists
-  const pendingTicketsList = tickets.filter((t) => !isTicketPaid(t));
+  // Los tickets a abonos tienen su propia pestaña y no cuentan en el total pendiente (ni en el dinero libre)
+  const pendingTicketsList = tickets.filter((t) => !isTicketPaid(t) && !isInstallmentTicket(t));
+  const installmentTicketsList = tickets.filter((t) => !isTicketPaid(t) && isInstallmentTicket(t));
   const paidTicketsList = tickets.filter((t) => isTicketPaid(t));
   const totalPendingDebt = pendingTicketsList.reduce((acc, t) => acc + (Number(t.totalAmount) || 0), 0);
+  const totalInstallmentRemaining = installmentTicketsList.reduce(
+    (acc, t) => acc + toNumber(t.remainingAmount ?? t.totalAmount),
+    0
+  );
 
   return (
     <div className="space-y-6">
@@ -389,7 +433,7 @@ export default function DebtorsPage() {
       </div>
 
       {/* Stats Summary Minimal Dark */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
           <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
             <DollarSign className="w-6 h-6" />
@@ -397,6 +441,17 @@ export default function DebtorsPage() {
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Total Pendiente por Cobrar</p>
             <p className="text-2xl font-black text-white tracking-tight">{formatCurrency(totalPendingDebt)}</p>
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+          <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl">
+            <HandCoins className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Por Cobrar a Pagos</p>
+            <p className="text-2xl font-mono font-black text-white tracking-tight">{formatCurrency(totalInstallmentRemaining)}</p>
+            <p className="text-[10px] text-slate-400 font-semibold">No cuenta en el dinero libre</p>
           </div>
         </div>
 
@@ -430,6 +485,14 @@ export default function DebtorsPage() {
           }`}
         >
           Tickets Pendientes ({pendingTicketsList.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('installments')}
+          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
+            activeTab === 'installments' ? 'border-amber-400 text-amber-300' : 'border-transparent text-slate-400 hover:text-white'
+          }`}
+        >
+          Por Cobrar a Pagos ({installmentTicketsList.length})
         </button>
         <button
           onClick={() => setActiveTab('tickets_paid')}
@@ -561,6 +624,154 @@ export default function DebtorsPage() {
         </div>
       )}
 
+      {/* TAB CONTENT: POR COBRAR A PAGOS (ABONOS) */}
+      {activeTab === 'installments' && (
+        <div className="space-y-4">
+          <div className="glass-card rounded-2xl border border-amber-500/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-[11px] text-slate-300 font-medium leading-relaxed">
+              Préstamos que te pagan en partes. Cada abono entra a la cuenta que elijas y queda en el historial. Lo que falta por cobrar
+              <strong className="text-amber-300"> no se suma a tu dinero libre</strong> hasta que lo recibes.
+            </p>
+            <button
+              onClick={() => handleOpenTicketModal(undefined, undefined, 'INSTALLMENT')}
+              className="px-3.5 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo Ticket a Pagos</span>
+            </button>
+          </div>
+
+          {installmentTicketsList.length === 0 ? (
+            <div className="glass-card p-12 text-center rounded-2xl border border-slate-800">
+              <HandCoins className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+              <h3 className="font-bold text-white text-base mb-1">No hay préstamos a pagos activos</h3>
+              <p className="text-xs text-slate-400 font-medium">Crea un ticket a pagos para que te liquiden poco a poco.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {installmentTicketsList.map((ticket) => {
+                const debtor = debtors.find((d) => String(d.id) === String(ticket.debtorId));
+                const total = toNumber(ticket.totalAmount);
+                const paid = toNumber(ticket.paidAmount);
+                const remaining = toNumber(ticket.remainingAmount ?? total - paid);
+                const progress = total > 0 ? Math.min(100, (paid / total) * 100) : 0;
+                const payments = ticket.payments ?? [];
+                const showHistory = expandedHistory[String(ticket.id)] ?? payments.length <= 3;
+
+                return (
+                  <div key={ticket.id} className="glass-card rounded-2xl border border-amber-500/20 hover:border-amber-500/40 p-5 transition flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <HandCoins className="w-3 h-3" />
+                            A pagos
+                          </span>
+                          <h4 className="font-extrabold text-white text-base tracking-tight truncate">{ticket.description}</h4>
+                          <p className="text-xs text-slate-300 font-semibold mt-0.5">
+                            Deudor: <span className="font-extrabold text-amber-300">{debtor ? debtor.name : ticket.debtorName}</span>
+                          </p>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Falta</p>
+                          <p className="text-xl font-mono font-black tracking-tight text-amber-300">{formatCurrency(remaining)}</p>
+                          <p className="text-[10px] text-slate-400 font-semibold">de {formatCurrency(total)}</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${progress}%` }} />
+                        </div>
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span className="text-emerald-400">Pagado {formatCurrency(paid)}</span>
+                          <span className="text-slate-400">{progress.toFixed(0)}%</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedHistory((prev) => ({ ...prev, [String(ticket.id)]: !showHistory }))}
+                          className="w-full flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-wider hover:text-white"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <History className="w-3.5 h-3.5 text-cyan-400" />
+                            Historial de abonos ({payments.length})
+                          </span>
+                          <span>{showHistory ? 'Ocultar' : 'Ver'}</span>
+                        </button>
+                        {showHistory && (
+                          <div className="mt-2 space-y-1.5">
+                            {payments.length === 0 ? (
+                              <p className="text-xs text-slate-500 font-medium">Aún no hay abonos registrados.</p>
+                            ) : (
+                              payments.map((p) => (
+                                <div key={p.id} className="flex items-center justify-between gap-2 text-xs bg-slate-900/60 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-slate-200">
+                                      {new Date(p.paymentDate).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                      <span className="text-slate-400"> → {p.accountName || 'Cuenta eliminada'}</span>
+                                    </p>
+                                    {p.notes && <p className="text-[10px] text-slate-400 truncate">{p.notes}</p>}
+                                  </div>
+                                  <div className="flex items-center gap-1 flex-shrink-0">
+                                    <span className="font-mono font-bold text-emerald-400">+{formatCurrency(toNumber(p.amount))}</span>
+                                    <button
+                                      onClick={() => handleDeletePayment(ticket, p)}
+                                      disabled={deletePayment.isPending}
+                                      title="Eliminar abono"
+                                      className="p-1 text-slate-500 hover:text-rose-400 rounded-md transition"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                      <button
+                        onClick={() => setInstallmentTicket(ticket)}
+                        className="px-3 py-1.5 btn-emerald rounded-xl text-xs font-bold transition flex items-center gap-1"
+                      >
+                        <HandCoins className="w-3.5 h-3.5" />
+                        <span>Registrar Abono</span>
+                      </button>
+                      <button
+                        onClick={() => setReviewTicket(ticket)}
+                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Compartir</span>
+                      </button>
+                      <button
+                        onClick={() => handleOpenTicketModal(ticket.debtorId, ticket)}
+                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
+                        title="Editar Ticket"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 text-cyan-400" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTicket(ticket.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                        title="Eliminar Ticket"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB CONTENT: HISTÓRICO TICKETS PAGADOS */}
       {activeTab === 'tickets_paid' && (
         <div className="space-y-4">
@@ -581,7 +792,7 @@ export default function DebtorsPage() {
                       <div className="flex items-start justify-between gap-2 mb-3">
                         <div>
                           <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5 bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                            PAGADO / LIQUIDADO
+                            {isInstallmentTicket(ticket) ? `LIQUIDADO EN ${(ticket.payments ?? []).length} ABONO(S)` : 'PAGADO / LIQUIDADO'}
                           </span>
                           <h4 className="font-extrabold text-white text-base tracking-tight">{ticket.description}</h4>
                           <p className="text-xs text-slate-300 font-semibold mt-0.5">
@@ -608,14 +819,16 @@ export default function DebtorsPage() {
                     </div>
 
                     <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
-                      <button
-                        onClick={() => handleTogglePaid(ticket)}
-                        className="px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
-                        title="Desmarcar pagado si te equivocaste y mover a Pendientes"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Desmarcar Pagado</span>
-                      </button>
+                      {!isInstallmentTicket(ticket) && (
+                        <button
+                          onClick={() => handleTogglePaid(ticket)}
+                          className="px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                          title="Desmarcar pagado si te equivocaste y mover a Pendientes"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Desmarcar Pagado</span>
+                        </button>
+                      )}
 
                       {/* BOTÓN COMPARTIR / FICHA SS */}
                       <button
@@ -820,6 +1033,14 @@ export default function DebtorsPage() {
         />
       )}
 
+      {/* MODAL PARA REGISTRAR ABONOS DE TICKETS A PAGOS */}
+      <InstallmentPaymentModal
+        ticket={installmentTicket}
+        debtorName={debtors.find((d) => String(d.id) === String(installmentTicket?.debtorId))?.name}
+        onClose={() => setInstallmentTicket(null)}
+        onSuccess={(msg) => triggerFeedback('success', msg)}
+      />
+
       {/* MODAL PARA ACEPTAR PAGO DE TICKET CON CUENTA Y EXCEDENTE */}
       <AcceptTicketPaymentModal
         isOpen={showAcceptPaymentModal}
@@ -973,6 +1194,42 @@ export default function DebtorsPage() {
             </h3>
             <form onSubmit={handleSaveTicket} className="space-y-4">
               <div>
+                <label className="block text-xs font-bold text-emerald-400 uppercase mb-1.5">Forma de cobro *</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    ['STANDARD', 'Pago único', 'Se cobra completo de una vez', <Receipt key="s" className="w-4 h-4" />],
+                    ['INSTALLMENT', 'A abonos', 'Te paga por partes', <HandCoins key="i" className="w-4 h-4" />],
+                  ] as const).map(([kind, label, hint, icon]) => {
+                    const locked = !!editingTicket && (editingTicket.payments ?? []).length > 0 && editingTicket.ticketType !== kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        disabled={locked}
+                        title={locked ? 'No se puede cambiar: el ticket ya tiene abonos' : undefined}
+                        onClick={() => setTicketKind(kind)}
+                        className={`px-3 py-2.5 rounded-xl border text-left transition disabled:opacity-40 ${
+                          ticketKind === kind
+                            ? kind === 'INSTALLMENT'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                            : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-xs font-bold">{icon}{label}</span>
+                        <span className="block text-[10px] font-medium opacity-80 mt-0.5">{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {ticketKind === 'INSTALLMENT' && (
+                  <p className="text-[11px] text-slate-400 mt-1.5 font-medium">
+                    Lo pendiente de este ticket no se suma a tu dinero libre; cada abono entra a la cuenta que elijas.
+                  </p>
+                )}
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold text-emerald-400 uppercase mb-1.5">Deudor *</label>
                 <select
                   required
@@ -984,7 +1241,33 @@ export default function DebtorsPage() {
                   {debtors.map((d) => (
                     <option key={d.id} value={d.id} className="bg-[#0f172a] text-white font-semibold">{d.name}</option>
                   ))}
+                  <option value={NEW_DEBTOR} className="bg-[#0f172a] text-cyan-300 font-semibold">+ Nuevo deudor...</option>
                 </select>
+                {ticketDebtorId === NEW_DEBTOR && (
+                  <div className="mt-2 p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                      <UserPlus className="w-3.5 h-3.5" />
+                      Nuevo deudor
+                    </p>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={newDebtorName}
+                      onChange={(e) => setNewDebtorName(e.target.value)}
+                      placeholder="Nombre"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      maxLength={255}
+                      value={newDebtorContact}
+                      onChange={(e) => setNewDebtorContact(e.target.value)}
+                      placeholder="Contacto (opcional)"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-xs font-semibold"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>

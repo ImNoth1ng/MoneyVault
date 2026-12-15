@@ -33,6 +33,7 @@ public class TransactionService {
     private final UserRepository userRepository;
     private final DebtTicketRepository debtTicketRepository;
     private final DebtorRepository debtorRepository;
+    private final DebtTicketService debtTicketService;
 
     @Transactional
     public TransactionResponse createTransaction(Long userId, TransactionRequest request) {
@@ -332,6 +333,11 @@ public class TransactionService {
             syncExistingTicketItem(userId, previousTicketId, transaction, request, oldAmount);
         }
 
+        // Si el movimiento es un abono de ticket a pagos, sincronizar el registro del abono
+        if (oldType == TransactionType.INCOME && previousTicketId != null) {
+            debtTicketService.onInstallmentTransactionUpdated(transaction);
+        }
+
         Transaction saved = transactionRepository.save(transaction);
         return mapToResponse(saved);
     }
@@ -396,6 +402,11 @@ public class TransactionService {
                 }
                 accountRepository.save(destinationAccount);
             }
+        }
+
+        // Si era el ingreso de un abono, eliminar también el registro del abono para no dejar el ticket inconsistente
+        if (type == TransactionType.INCOME && transaction.getDebtTicketId() != null) {
+            debtTicketService.onInstallmentTransactionDeleted(transaction.getId());
         }
 
         transactionRepository.delete(transaction);

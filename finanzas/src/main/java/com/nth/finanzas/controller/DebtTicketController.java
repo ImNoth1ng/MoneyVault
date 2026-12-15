@@ -1,7 +1,9 @@
 package com.nth.finanzas.controller;
 
 import com.nth.finanzas.dto.DebtTicketRequest;
+import com.nth.finanzas.dto.DebtTicketPaymentResponse;
 import com.nth.finanzas.dto.DebtTicketResponse;
+import com.nth.finanzas.dto.InstallmentPaymentRequest;
 import com.nth.finanzas.service.DebtTicketService;
 import com.nth.finanzas.util.SecurityUtil;
 import jakarta.validation.Valid;
@@ -112,6 +114,34 @@ public class DebtTicketController {
         Long userId = SecurityUtil.getCurrentUserId();
         DebtTicketResponse response = debtTicketService.payDebtTicket(userId, id, request);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/payments")
+    @Operation(summary = "Registrar abono", description = "Registra un abono parcial a un ticket a pagos (INSTALLMENT): ingresa el monto en la cuenta elegida y crea el movimiento de ingreso. El ticket se marca pagado al liquidarse.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Abono registrado"),
+        @ApiResponse(responseCode = "400", description = "Monto inválido o ticket no es a abonos"),
+        @ApiResponse(responseCode = "404", description = "Ticket o cuenta no encontrada")
+    })
+    public ResponseEntity<DebtTicketResponse> addInstallmentPayment(
+            @PathVariable Long id,
+            @Valid @RequestBody InstallmentPaymentRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.status(HttpStatus.CREATED).body(debtTicketService.addInstallmentPayment(userId, id, request));
+    }
+
+    @GetMapping("/{id}/payments")
+    @Operation(summary = "Historial de abonos", description = "Devuelve los abonos recibidos de un ticket, del más reciente al más antiguo.")
+    public ResponseEntity<List<DebtTicketPaymentResponse>> getInstallmentPayments(@PathVariable Long id) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(debtTicketService.getInstallmentPayments(userId, id));
+    }
+
+    @DeleteMapping("/{id}/payments/{paymentId}")
+    @Operation(summary = "Eliminar abono", description = "Elimina un abono, revierte el saldo de la cuenta y borra su movimiento de ingreso.")
+    public ResponseEntity<DebtTicketResponse> deleteInstallmentPayment(@PathVariable Long id, @PathVariable Long paymentId) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(debtTicketService.deleteInstallmentPayment(userId, id, paymentId));
     }
 
     @DeleteMapping("/{id}")

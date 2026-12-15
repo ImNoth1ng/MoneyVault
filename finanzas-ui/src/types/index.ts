@@ -218,8 +218,43 @@ export interface TicketItem {
   transactionId?: string | number | null;
 }
 
+export type TicketKind = 'STANDARD' | 'INSTALLMENT';
+
+export interface DebtTicketPayment {
+  id: string | number;
+  ticketId: string | number;
+  accountId?: string | number | null;
+  accountName?: string | null;
+  amount: string | number;
+  paymentDate: string;
+  notes?: string | null;
+  transactionId?: string | number | null;
+}
+
+export interface InstallmentPaymentRequest {
+  accountId: string | number;
+  amount: number;
+  paymentDate?: string;
+  notes?: string;
+}
+
+/** Payload de creación/edición de tickets. debtorId o newDebtorName son obligatorios. */
+export interface DebtTicketPayload {
+  debtorId?: string | number | null;
+  newDebtorName?: string;
+  newDebtorContact?: string;
+  ticketType?: TicketKind;
+  description: string;
+  items: TicketItem[];
+}
+
 export interface DebtTicket {
   id: string | number;
+  /** STANDARD = pago único; INSTALLMENT = a abonos (no cuenta en el dinero libre). */
+  ticketType?: TicketKind;
+  paidAmount?: string | number | null;
+  remainingAmount?: string | number | null;
+  payments?: DebtTicketPayment[];
   debtorId: string | number;
   debtorName?: string;
   description: string;
