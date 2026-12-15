@@ -171,6 +171,7 @@ public class AuthController {
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .userId(user.getId())
+                .theme(user.getEffectiveTheme().name())
                 .build();
 
         log.info("Login exitoso para username={} id={}", user.getUsername(), user.getId());

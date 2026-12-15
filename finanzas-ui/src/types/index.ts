@@ -64,6 +64,7 @@ export interface AuthResponse {
   username: string;
   email: string;
   userId: number | string;
+  theme?: 'DARK' | 'LIGHT';
 }
 
 export interface LoginRequest {

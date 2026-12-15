@@ -17,4 +17,6 @@ public class AuthResponse {
     private String email;
     @Schema(description = "Identificador del usuario", example = "1")
     private Long userId;
+    // Tema preferido (DARK | LIGHT) para aplicarlo justo después del login
+    private String theme;
 }

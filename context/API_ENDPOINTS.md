@@ -314,6 +314,14 @@ Suma el abono a la cuenta, crea un movimiento INCOME (categoría "Abono de Ticke
 
 ---
 
+## Preferencias de Usuario
+
+### Obtener / guardar tema
+**GET** `/api/v1/users/me/preferences` → `{ "theme": "DARK" }`
+**PUT** `/api/v1/users/me/preferences` con `{ "theme": "LIGHT" }` (DARK o LIGHT). El login también devuelve `theme`.
+
+---
+
 ## Cuentas Compartidas
 
 Reglas:

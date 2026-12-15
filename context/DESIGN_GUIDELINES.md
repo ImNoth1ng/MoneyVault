@@ -116,6 +116,27 @@ El color en MoneyVault tiene un propósito contable estricto:
 
 ---
 
+## 6.1 Tema Claro
+
+El usuario elige entre tema oscuro (predeterminado) y claro con el botón Sol/Luna del menú lateral (y del header móvil). La preferencia se guarda en el servidor (`PUT /api/v1/users/me/preferences`), llega en el login (`AuthResponse.theme`) y se recuerda en `localStorage` para no parpadear al cargar. Lo aplica `store/themeStore.ts` con la clase `light` en `<html>`.
+
+Los componentes **se siguen escribiendo con la paleta oscura**; el tema claro se obtiene reescribiendo las utilidades bajo `html.light`:
+- `src/styles/light-theme.generated.css` (generado, no editar): `pnpm theme:light` escanea `src/` y reescribe las clases oscuras usadas (slate, blanco, `#0f172a`, `#0b0f19`, tintes `-900/-950`) y aclara los textos de color `-200/-300/-400` a tonos `-600/-700` legibles sobre fondo claro. **Vuelve a ejecutarlo al agregar clases nuevas** y commitea el resultado.
+- `src/index.css` (sección TEMA CLARO): fondo, `glass-panel`, `glass-card`, `glass-input`, orbes y scrollbar.
+
+| Token oscuro | Tema claro |
+| :--- | :--- |
+| Fondo `#0b0f19` | `#f1f5f9` (slate-100) |
+| Superficie `#0f172a`, glass | `#ffffff` / blanco translúcido |
+| `bg-slate-900` / `950` | `#f8fafc` / `#f1f5f9` |
+| `bg-slate-800` / `700` | `#e2e8f0` / `#cbd5e1` |
+| `text-white` | `#0f172a` (salvo sobre fondos de color sólido, que conservan el blanco) |
+| `text-slate-300` / `400` / `500` | `#334155` / `#475569` / `#64748b` |
+| `border-slate-800` / `700` | `#e2e8f0` / `#cbd5e1` |
+| Velo de modal `bg-[#0b0f19]/85` | `rgba(15, 23, 42, 0.38)` |
+
+Los colores semánticos (emerald, rose, cyan, amber) no cambian de significado; solo se oscurecen los tonos de texto claros para mantener el contraste.
+
 ## 7. Checklist para Nuevas Funcionalidades
 
 Antes de dar por terminada cualquier pantalla o componente, verificar:
@@ -124,3 +145,4 @@ Antes de dar por terminada cualquier pantalla o componente, verificar:
 - [ ] ¿Los gastos y deudas usan la gama `rose` y los ingresos/liquidez la gama `emerald`?
 - [ ] ¿Los botones tienen estados `:hover` y `:active` definidos?
 - [ ] ¿Los modales y paneles usan `backdrop-blur` y bordes sutiles en `slate-800`?
+- [ ] ¿Se ve bien en tema claro? Si agregaste clases slate/blancas nuevas, ejecuta `pnpm theme:light`.

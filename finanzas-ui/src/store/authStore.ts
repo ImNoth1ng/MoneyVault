@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { User, LoginRequest, RegisterRequest } from '../types';
 import { authService } from '../services/authService';
 import { isTokenExpired } from '../utils/jwtUtils';
+import { useThemeStore } from './themeStore';
 
 interface AuthStore {
   user: User | null;
@@ -59,6 +60,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       try {
         const user = JSON.parse(userStr);
         set({ token, user, isAuthenticated: true, isLoading: false });
+        // La preferencia pudo cambiar en otro dispositivo
+        void useThemeStore.getState().syncFromServer();
         return;
       } catch {
         localStorage.removeItem('authToken');
@@ -75,6 +78,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({ isLoading: true });
     try {
       const data = await authService.login(credentials);
+      useThemeStore.getState().initFromUser(data.theme);
       const userStr = localStorage.getItem('user');
       if (userStr && data.token) {
         set({ token: data.token, user: JSON.parse(userStr), isAuthenticated: true });

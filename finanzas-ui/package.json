@@ -1,14 +1,15 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.6.0",
-  "versionName": "Twin Cherry",
+  "version": "0.7.0",
+  "versionName": "Morning Lime",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "theme:light": "node scripts/gen-light-theme.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

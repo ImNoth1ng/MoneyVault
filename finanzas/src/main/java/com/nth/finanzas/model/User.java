@@ -38,6 +38,17 @@ public class User implements UserDetails {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // Preferencia de tema de la interfaz; NULL se trata como DARK (usuarios existentes)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "theme_preference", length = 10)
+    private ThemePreference themePreference;
+
+    public enum ThemePreference { DARK, LIGHT }
+
+    public ThemePreference getEffectiveTheme() {
+        return themePreference != null ? themePreference : ThemePreference.DARK;
+    }
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
     @Builder.Default

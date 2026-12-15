@@ -1035,6 +1035,8 @@ export const TransactionsPage = () => {
                                 ? `Cargado a Ticket #${tx.debtTicketId}${
                                     tx.debtTicketDebtorName ? ` (${tx.debtTicketDebtorName})` : ''
                                   }`
+                                : tx.category === 'Abono de Ticket'
+                                ? `Abono a Ticket #${tx.debtTicketId}`
                                 : `Ticket #${tx.debtTicketId} liquidado`}
                             </span>
                           </span>

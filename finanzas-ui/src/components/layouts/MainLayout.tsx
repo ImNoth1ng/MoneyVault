@@ -1,5 +1,6 @@
 import { ReactNode, useState } from 'react';
-import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, KeyRound, ArrowLeftRight, Gift, UsersRound, Link2 } from 'lucide-react';
+import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, KeyRound, ArrowLeftRight, Gift, UsersRound, Link2, Sun, Moon } from 'lucide-react';
+import { useThemeStore } from '../../store/themeStore';
 import { extractInvitationToken } from '../../services/sharingService';
 import { useAuthStore } from '../../store/authStore';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -17,6 +18,9 @@ export const MainLayout = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
   const { user, logout } = useAuthStore();
+  const { theme, toggleTheme } = useThemeStore();
+  const isLight = theme === 'LIGHT';
+  const themeLabel = isLight ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -132,6 +136,14 @@ export const MainLayout = () => {
             </div>
           )}
           <button
+            onClick={() => void toggleTheme()}
+            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-slate-400 hover:text-amber-400 hover:bg-slate-800/80 transition text-xs font-bold"
+            title={themeLabel}
+          >
+            {isLight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+            {isSidebarOpen && <span>{isLight ? 'Tema oscuro' : 'Tema claro'}</span>}
+          </button>
+          <button
             onClick={joinWithCode}
             className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 transition text-xs font-bold"
             title="Unirme a una cuenta compartida con código"
@@ -185,6 +197,13 @@ export const MainLayout = () => {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={() => void toggleTheme()}
+            className="p-2 text-slate-400 rounded-xl hover:bg-slate-800 transition"
+            title={themeLabel}
+          >
+            {isLight ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+          </button>
           <button
             onClick={joinWithCode}
             className="p-2 text-slate-400 hover:text-cyan-400 rounded-xl hover:bg-slate-800 transition"
