@@ -3,8 +3,11 @@ package com.nth.finanzas.repository;
 import com.nth.finanzas.model.Transaction;
 import com.nth.finanzas.model.TransactionType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,4 +23,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByAccountId(Long accountId);
 
     List<Transaction> findByDebtTicketId(Long debtTicketId);
+
+    /** Movimientos propios más todos los que tocan una cuenta compartida en la que participo. */
+    @Query("select t from Transaction t left join t.destinationAccount d where t.user.id = :userId "
+            + "or t.account.id in :sharedIds or d.id in :sharedIds "
+            + "order by t.transactionDate desc, t.createdAt desc")
+    List<Transaction> findVisibleToUser(@Param("userId") Long userId, @Param("sharedIds") Collection<Long> sharedIds);
 }

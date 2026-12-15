@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock, Gift, CalendarClock } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock, Gift, CalendarClock, Users, UserMinus, Share2, Crown, Link2 } from 'lucide-react';
+import { ShareAccountModal } from './ShareAccountModal';
+import { useRemoveMember } from '../../hooks/useSharing';
+import { useAuthStore } from '../../store/authStore';
 import { ErrorMessage, LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount, useCreateSnapshot, useSetDefaultAccount } from '../../hooks/useAccounts';
 import { Account, AccountDefaultType, AccountType } from '../../types';
@@ -21,7 +24,10 @@ export const AccountManagement = () => {
   const snapshotMutation = useCreateSnapshot();
   const setDefaultMutation = useSetDefaultAccount();
 
-  const [activeTab, setActiveTab] = useState<'DEBIT' | 'CREDIT' | 'CASH' | 'INVESTMENT' | 'REWARDS'>('DEBIT');
+  const [activeTab, setActiveTab] = useState<'DEBIT' | 'CREDIT' | 'CASH' | 'INVESTMENT' | 'REWARDS' | 'SHARED'>('DEBIT');
+  const [sharingAccount, setSharingAccount] = useState<Account | null>(null);
+  const removeMemberMutation = useRemoveMember();
+  const currentUserId = useAuthStore((s) => s.user?.id);
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
@@ -33,7 +39,7 @@ export const AccountManagement = () => {
   useEffect(() => {
     if (typeParam) {
       const upper = typeParam.toUpperCase();
-      if (upper === 'CREDIT' || upper === 'DEBIT' || upper === 'CASH' || upper === 'INVESTMENT' || upper === 'REWARDS') {
+      if (upper === 'CREDIT' || upper === 'DEBIT' || upper === 'CASH' || upper === 'INVESTMENT' || upper === 'REWARDS' || upper === 'SHARED') {
         setActiveTab(upper as any);
       }
     }
@@ -113,13 +119,24 @@ export const AccountManagement = () => {
     setShowModal(true);
   };
 
+  const handleLeave = async (account: Account) => {
+    if (!currentUserId) return;
+    if (!confirm(`¿Salir de la cuenta compartida "${account.name}"? Dejarás de verla y no podrás modificar tus movimientos en ella.`)) return;
+    try {
+      await removeMemberMutation.mutateAsync({ accountId: account.id, userId: currentUserId });
+      triggerFeedback('success', `Saliste de "${account.name}"`);
+    } catch (err: any) {
+      triggerFeedback('error', err?.response?.data?.message || 'No se pudo salir de la cuenta');
+    }
+  };
+
   const handleDelete = async (id: string | number) => {
     if (confirm('¿Estás seguro de que deseas eliminar esta cuenta?')) {
       try {
         await deleteMutation.mutateAsync(id);
         triggerFeedback('success', 'Cuenta eliminada exitosamente');
       } catch (err: any) {
-        triggerFeedback('error', 'Error al eliminar la cuenta');
+        triggerFeedback('error', err?.response?.data?.message || 'Error al eliminar la cuenta');
       }
     }
   };
@@ -186,7 +203,10 @@ export const AccountManagement = () => {
     return <ErrorMessage message="No se pudieron cargar las cuentas" />;
   }
 
+  // Las cuentas compartidas viven en su propia pestaña (no suman al dinero libre de nadie)
   const filteredAccounts = accounts.filter((a) => {
+    if (activeTab === 'SHARED') return a.shared === true;
+    if (a.shared) return false;
     const t = String(a.type || 'DEBIT').toUpperCase();
     if (activeTab === 'CREDIT') return t === 'CREDIT' || t === 'CREDIT_CARD';
     if (activeTab === 'DEBIT') return t === 'DEBIT' || t === 'VALES';
@@ -203,6 +223,8 @@ export const AccountManagement = () => {
         return 'Inversiones';
       case 'REWARDS':
         return 'Tarjetas de Recompensas';
+      case 'SHARED':
+        return 'Cuentas Compartidas';
       default:
         return 'Cuentas de Débito y Vales';
     }
@@ -231,13 +253,14 @@ export const AccountManagement = () => {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
             <span className="p-2 bg-emerald-500/15 border border-emerald-500/30 rounded-xl text-emerald-400">
-              {activeTab === 'CREDIT' ? <CreditCard className="w-6 h-6" /> : activeTab === 'CASH' ? <Banknote className="w-6 h-6" /> : activeTab === 'INVESTMENT' ? <TrendingUp className="w-6 h-6" /> : activeTab === 'REWARDS' ? <Gift className="w-6 h-6" /> : <Wallet className="w-6 h-6" />}
+              {activeTab === 'CREDIT' ? <CreditCard className="w-6 h-6" /> : activeTab === 'CASH' ? <Banknote className="w-6 h-6" /> : activeTab === 'INVESTMENT' ? <TrendingUp className="w-6 h-6" /> : activeTab === 'REWARDS' ? <Gift className="w-6 h-6" /> : activeTab === 'SHARED' ? <Users className="w-6 h-6" /> : <Wallet className="w-6 h-6" />}
             </span>
             <span>{getCategoryTitle()}</span>
           </h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-1 font-medium">Gestión de saldos y configuración de {getCategoryTitle().toLowerCase()}</p>
         </div>
         
+        {activeTab !== 'SHARED' && (
         <button
           onClick={handleCreate}
           className="btn-emerald px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 self-start sm:self-auto"
@@ -245,7 +268,21 @@ export const AccountManagement = () => {
           <Plus className="w-4 h-4 stroke-[3]" />
           <span>Nueva Cuenta</span>
         </button>
+        )}
       </div>
+
+      {activeTab === 'SHARED' && (
+        <div className="glass-card border border-cyan-500/30 rounded-2xl p-4 flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
+            <Users className="w-5 h-5" />
+          </div>
+          <p className="text-[11px] text-slate-300 font-medium leading-relaxed">
+            El saldo de las cuentas compartidas <strong className="text-cyan-300">no suma al dinero libre</strong> de ningún miembro. Para compartir una cuenta de débito,
+            efectivo, vales o inversión abre su menú y elige <strong className="text-white">Compartir</strong>. Para unirte a una, usa{' '}
+            <strong className="text-white inline-flex items-center gap-1"><Link2 className="w-3 h-3" />Unirme con código</strong> en el menú lateral.
+          </p>
+        </div>
+      )}
 
       {activeTab === 'REWARDS' && (
         <div className="glass-card border border-amber-500/30 rounded-2xl p-4 flex items-center gap-3">
@@ -285,10 +322,10 @@ export const AccountManagement = () => {
       {filteredAccounts.length === 0 ? (
         <div className="glass-card border border-slate-800 rounded-2xl p-12 text-center">
           <p className="text-slate-400 text-sm font-medium mb-4">No tienes cuentas registradas en {getCategoryTitle().toLowerCase()}.</p>
-          <button onClick={handleCreate} className="btn-emerald px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2">
+          {activeTab !== 'SHARED' && <button onClick={handleCreate} className="btn-emerald px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2">
             <Plus className="w-4 h-4" />
             <span>Crear cuenta en esta categoría</span>
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -303,12 +340,19 @@ export const AccountManagement = () => {
               onSnapshot={handleCreateSnapshot}
               onPayCreditCard={(acc) => setPayingCreditCardId(acc.id)}
               onOpenInstallments={setPlansAccount}
+              onShare={setSharingAccount}
+              onLeave={handleLeave}
               onToggleDefault={handleToggleDefault}
               isSettingDefault={setDefaultMutation.isPending}
             />
           ))}
         </div>
       )}
+
+      <ShareAccountModal
+        account={sharingAccount ? accounts.find((a) => String(a.id) === String(sharingAccount.id)) ?? sharingAccount : null}
+        onClose={() => setSharingAccount(null)}
+      />
 
       {/* Compras a meses de una tarjeta */}
       <InstallmentPlansPanel account={plansAccount} onClose={() => setPlansAccount(null)} />
@@ -329,7 +373,7 @@ export const AccountManagement = () => {
       {showModal && (
         <AccountModal
           mode={modalMode}
-          initialAccountType={activeTab as AccountType}
+          initialAccountType={(activeTab === 'SHARED' ? 'DEBIT' : activeTab) as AccountType}
           account={selectedAccount}
           onClose={() => setShowModal(false)}
           onSave={handleSave}
@@ -359,12 +403,17 @@ interface AccountCardProps {
   onSnapshot: (account: Account) => void;
   onPayCreditCard: (account: Account) => void;
   onOpenInstallments: (account: Account) => void;
+  onShare: (account: Account) => void;
+  onLeave: (account: Account) => void;
   onToggleDefault: (account: Account, defaultType: AccountDefaultType) => void;
   isSettingDefault: boolean;
 }
 
-const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot, onPayCreditCard, onOpenInstallments, onToggleDefault, isSettingDefault }: AccountCardProps) => {
+const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot, onPayCreditCard, onOpenInstallments, onShare, onLeave, onToggleDefault, isSettingDefault }: AccountCardProps) => {
   const [showMenu, setShowMenu] = useState(false);
+  // Los miembros pueden registrar movimientos, pero solo el dueño configura, ajusta el saldo o elimina la cuenta
+  const isMember = account.role === 'MEMBER';
+  const isShareable = ['DEBIT', 'CASH', 'VALES', 'INVESTMENT'].includes(String(account.type));
 
   const balance = parseFloat(String(account.currentBalance || 0));
   const creditLimit = account.creditLimit ? parseFloat(String(account.creditLimit)) : 0;
@@ -401,7 +450,19 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
                     Apartado
                   </span>
                 )}
+                {account.shared && (
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <Users className="w-3 h-3" />
+                    Compartida
+                  </span>
+                )}
               </div>
+              {account.shared && (
+                <p className="text-[10px] text-slate-400 font-semibold mt-1 flex items-center gap-1">
+                  <Crown className="w-3 h-3 text-amber-400" />
+                  {isMember ? `De ${account.ownerUsername}` : 'Tuya'} • {account.members?.length ?? 0} miembros
+                </p>
+              )}
             </div>
           </div>
 
@@ -419,6 +480,43 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
                 className="absolute right-0 top-8 w-64 bg-[#0f172a] border border-slate-800 rounded-xl shadow-2xl z-30 p-1.5 text-xs space-y-1 backdrop-blur-xl animate-in fade-in duration-150"
                 onMouseLeave={() => setShowMenu(false)}
               >
+                {isMember ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        setShowMenu(false);
+                        onShare(account);
+                      }}
+                      className="w-full text-left px-3 py-2 text-slate-200 hover:text-white hover:bg-slate-800 rounded-lg font-bold flex items-center gap-2 transition"
+                    >
+                      <Users className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Ver miembros</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowMenu(false);
+                        onLeave(account);
+                      }}
+                      className="w-full text-left px-3 py-2 text-rose-400 hover:bg-rose-500/15 rounded-lg font-bold flex items-center gap-2 transition"
+                    >
+                      <UserMinus className="w-3.5 h-3.5 text-rose-400" />
+                      <span>Salir de la cuenta</span>
+                    </button>
+                  </>
+                ) : (
+                <>
+                {isShareable && (
+                  <button
+                    onClick={() => {
+                      setShowMenu(false);
+                      onShare(account);
+                    }}
+                    className="w-full text-left px-3 py-2 text-slate-200 hover:text-white hover:bg-slate-800 rounded-lg font-bold flex items-center gap-2 transition"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{account.shared ? 'Miembros e invitaciones' : 'Compartir cuenta'}</span>
+                  </button>
+                )}
                 {([
                   ['EXPENSE', 'Predeterminada en gastos', account.defaultExpense],
                   ['INCOME', 'Predeterminada en ingresos', account.defaultIncome],
@@ -473,6 +571,8 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
                   <Trash2 className="w-3.5 h-3.5 text-rose-400" />
                   <span>Eliminar cuenta</span>
                 </button>
+                </>
+                )}
               </div>
             )}
           </div>
@@ -583,6 +683,16 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
           </button>
         )}
 
+        {isMember ? (
+          <button
+            onClick={() => onShare(account)}
+            className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-1 justify-center"
+          >
+            <Users className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Miembros</span>
+          </button>
+        ) : (
+        <>
         <button
           onClick={() => onEditBalance(account)}
           className="px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-1 justify-center"
@@ -610,6 +720,8 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
           <Camera className="w-3.5 h-3.5 text-cyan-400" />
           <span>Snapshot</span>
         </button>
+        </>
+        )}
       </div>
     </div>
   );

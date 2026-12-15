@@ -14,6 +14,7 @@ public class TransactionResponse {
 
     private Long id;
     private Long userId;
+    private String createdByUsername;
     private Long accountId;
     private String accountName;
     private String accountType;

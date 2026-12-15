@@ -10,7 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import com.nth.finanzas.repository.AccountMemberRepository;
 
 /**
  * Calcula el dinero libre y sus componentes con las mismas reglas que el frontend (utils/financeCalc.ts).
@@ -22,10 +26,15 @@ public class FinancialSummaryService {
 
     private final AccountRepository accountRepository;
     private final DebtTicketRepository debtTicketRepository;
+    private final AccountMemberRepository accountMemberRepository;
 
     @Transactional(readOnly = true)
     public FinancialSummaryDTO computeForUser(Long userId) {
-        List<Account> accounts = accountRepository.findByUserId(userId);
+        // Las cuentas compartidas (con miembros) no entran en el dinero libre de nadie, ni del dueño
+        Set<Long> shared = new HashSet<>(accountMemberRepository.findSharedAccountIdsOwnedBy(userId));
+        List<Account> accounts = accountRepository.findByUserId(userId).stream()
+                .filter(a -> !shared.contains(a.getId()))
+                .collect(Collectors.toList());
         List<DebtTicket> unpaidTickets = debtTicketRepository.findByUserIdAndIsPaid(userId, false);
         return compute(accounts, unpaidTickets);
     }

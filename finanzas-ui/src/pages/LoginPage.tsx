@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { LogIn, Loader2, DollarSign } from 'lucide-react';
 import { ErrorMessage } from '../components/common/Feedback';
 
@@ -10,6 +10,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const { login, isLoading } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+  const redirectTo = from && from.startsWith('/') && !from.startsWith('//') ? from : '/';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +30,7 @@ export default function LoginPage() {
 
     try {
       await login({ username: username.trim(), password });
-      navigate('/');
+      navigate(redirectTo, { replace: true });
     } catch (e: any) {
       console.error(e);
       const serverMsg = typeof e.response?.data === 'string'

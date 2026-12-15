@@ -6,6 +6,7 @@ import { Account, BalanceSnapshot, DebtTicket } from '../types';
  *
  * Dinero Libre = Liquidez (Débito + Efectivo no apartados) + Por cobrar (tickets de pago único) - Deuda de crédito
  * Vales, inversiones y recompensas/puntos NO son liquidez.
+ * Las cuentas compartidas (con miembros) no suman al dinero libre de nadie: se muestran aparte.
  */
 
 export const toNumber = (v: unknown): number => {
@@ -19,8 +20,10 @@ const sum = <T,>(items: T[], pick: (item: T) => unknown) =>
 export const isCreditAccount = (a: Account) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD';
 export const isLiquidAccountType = (a: Account) => a.type === 'DEBIT' || a.type === 'CASH';
 
+export const isSharedAccount = (a: Account) => a.shared === true;
+
 /** Cuentas que participan en el cálculo del dinero libre. */
-export const countsTowardsFreeMoney = (a: Account) => Boolean(a.type);
+export const countsTowardsFreeMoney = (a: Account) => Boolean(a.type) && !isSharedAccount(a);
 
 export const isTicketPaid = (t: DebtTicket) => Boolean(t.isPaid || t.status === 'PAID');
 
@@ -35,6 +38,8 @@ export interface FinancialSummary {
   creditAccounts: Account[];
   investmentAccounts: Account[];
   rewardsAccounts: Account[];
+  sharedAccounts: Account[];
+  sharedTotal: number;
   pendingTickets: DebtTicket[];
   installmentTickets: DebtTicket[];
   installmentPaid: number;
@@ -52,8 +57,10 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
   const liquidityAccounts = eligible.filter((a) => isLiquidAccountType(a) && a.setAside !== true);
   const setAsideAccounts = eligible.filter((a) => isLiquidAccountType(a) && a.setAside === true);
   const creditAccounts = eligible.filter(isCreditAccount);
-  const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
-  const rewardsAccounts = accounts.filter((a) => a.type === 'REWARDS');
+  const investmentAccounts = eligible.filter((a) => a.type === 'INVESTMENT');
+  const rewardsAccounts = eligible.filter((a) => a.type === 'REWARDS');
+  const sharedAccounts = accounts.filter(isSharedAccount);
+  const sharedTotal = sum(sharedAccounts, (a) => a.currentBalance);
   const pendingTickets = tickets.filter(countsTowardsReceivable);
   // Por cobrar a pagos: se muestra aparte y no suma al dinero libre
   const installmentTickets = tickets.filter((t) => isInstallmentTicket(t) && !isTicketPaid(t));
@@ -71,6 +78,8 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
     creditAccounts,
     investmentAccounts,
     rewardsAccounts,
+    sharedAccounts,
+    sharedTotal,
     pendingTickets,
     installmentTickets,
     installmentPaid,

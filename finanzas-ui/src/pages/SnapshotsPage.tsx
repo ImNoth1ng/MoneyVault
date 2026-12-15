@@ -132,7 +132,7 @@ export const SnapshotsPage = () => {
   const filteredSnapshots = sortedSnapshots.filter((s) => activeFilter === 'ALL' || s.snapshotType === activeFilter);
 
   const isAccountType = snapshotType !== 'GLOBAL' && snapshotType !== 'DEBTOR';
-  const eligibleAccounts = isAccountType ? accounts.filter((a) => accountMatchesType(a, snapshotType)) : [];
+  const eligibleAccounts = isAccountType ? accounts.filter((a) => a.role !== 'MEMBER' && accountMatchesType(a, snapshotType)) : [];
 
   const previewAmount = (() => {
     if (snapshotType === 'GLOBAL') return formatCurrency(summary.freeMoney);

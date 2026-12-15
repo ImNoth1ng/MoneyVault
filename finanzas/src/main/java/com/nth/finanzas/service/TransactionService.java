@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -37,14 +38,14 @@ public class TransactionService {
     private final DebtorRepository debtorRepository;
     private final DebtTicketService debtTicketService;
     private final InstallmentPlanRepository installmentPlanRepository;
+    private final AccountAccessService accountAccessService;
 
     @Transactional
     public TransactionResponse createTransaction(Long userId, TransactionRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        Account account = accountRepository.findByIdAndUserId(request.getAccountId(), userId)
-                .orElseThrow(() -> new RuntimeException("Cuenta de origen o destino no encontrada o no pertenece al usuario"));
+        Account account = accountAccessService.findAccessible(request.getAccountId(), userId);
 
         TransactionType type;
         try {
@@ -91,8 +92,7 @@ public class TransactionService {
                 throw new IllegalArgumentException("La cuenta de origen y destino no pueden ser la misma");
             }
 
-            destinationAccount = accountRepository.findByIdAndUserId(request.getDestinationAccountId(), userId)
-                    .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+            destinationAccount = accountAccessService.findAccessible(request.getDestinationAccountId(), userId);
             validateRewardsTransfer(account, destinationAccount);
 
             // Restar de cuenta origen
@@ -142,26 +142,31 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<TransactionResponse> getTransactionsByUserId(Long userId, String typeStr) {
+        TransactionType filterType = null;
         if (typeStr != null && !typeStr.isBlank()) {
             try {
-                TransactionType type = TransactionType.valueOf(typeStr.toUpperCase());
-                return transactionRepository.findByUserIdAndTypeOrderByTransactionDateDescCreatedAtDesc(userId, type)
-                        .stream()
-                        .map(this::mapToResponse)
-                        .collect(Collectors.toList());
+                filterType = TransactionType.valueOf(typeStr.toUpperCase());
             } catch (IllegalArgumentException ignored) {
             }
         }
 
-        return transactionRepository.findByUserIdOrderByTransactionDateDescCreatedAtDesc(userId)
-                .stream()
+        // Propios + los de cuentas compartidas en las que participo (registrados por cualquier miembro)
+        Set<Long> sharedIds = accountAccessService.sharedAccountIds(userId);
+        List<Transaction> visible = sharedIds.isEmpty()
+                ? transactionRepository.findByUserIdOrderByTransactionDateDescCreatedAtDesc(userId)
+                : transactionRepository.findVisibleToUser(userId, sharedIds);
+
+        final TransactionType type = filterType;
+        return visible.stream()
+                .filter(t -> type == null || t.getType() == type)
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public TransactionResponse getTransactionById(Long userId, Long transactionId) {
-        Transaction transaction = transactionRepository.findByIdAndUserId(transactionId, userId)
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .filter(t -> t.getUser().getId().equals(userId) || touchesSharedAccount(t, accountAccessService.sharedAccountIds(userId)))
                 .orElseThrow(() -> new RuntimeException("Movimiento no encontrado"));
         return mapToResponse(transaction);
     }
@@ -170,6 +175,7 @@ public class TransactionService {
     public TransactionResponse updateTransaction(Long userId, Long transactionId, TransactionRequest request) {
         Transaction transaction = transactionRepository.findByIdAndUserId(transactionId, userId)
                 .orElseThrow(() -> new RuntimeException("Movimiento no encontrado"));
+        assertStillHasAccess(transaction, userId);
 
         TransactionType newType;
         try {
@@ -238,13 +244,11 @@ public class TransactionService {
         }
 
         // 2. Cargar cuentas nuevas (después de revertir para tener los saldos actualizados) y aplicar nuevos efectos
-        Account newAccount = accountRepository.findByIdAndUserId(request.getAccountId(), userId)
-                .orElseThrow(() -> new RuntimeException("Cuenta de origen o destino no encontrada o no pertenece al usuario"));
+        Account newAccount = accountAccessService.findAccessible(request.getAccountId(), userId);
 
         Account newDestinationAccount = null;
         if (newType == TransactionType.TRANSFER) {
-            newDestinationAccount = accountRepository.findByIdAndUserId(request.getDestinationAccountId(), userId)
-                    .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+            newDestinationAccount = accountAccessService.findAccessible(request.getDestinationAccountId(), userId);
             validateRewardsTransfer(newAccount, newDestinationAccount);
         }
 
@@ -354,6 +358,7 @@ public class TransactionService {
     public void deleteTransaction(Long userId, Long transactionId) {
         Transaction transaction = transactionRepository.findByIdAndUserId(transactionId, userId)
                 .orElseThrow(() -> new RuntimeException("Movimiento no encontrado"));
+        assertStillHasAccess(transaction, userId);
 
         Account account = accountRepository.findByIdAndUserId(transaction.getAccount().getId(), userId)
                 .orElse(transaction.getAccount());
@@ -424,6 +429,23 @@ public class TransactionService {
         }
 
         transactionRepository.delete(transaction);
+    }
+
+    /** Si el autor ya no tiene acceso a una cuenta del movimiento (salió de la cuenta compartida), no puede moverle el saldo. */
+    private void assertStillHasAccess(Transaction transaction, Long userId) {
+        try {
+            accountAccessService.findAccessible(transaction.getAccount().getId(), userId);
+            if (transaction.getDestinationAccount() != null) {
+                accountAccessService.findAccessible(transaction.getDestinationAccount().getId(), userId);
+            }
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Ya no tienes acceso a una de las cuentas de este movimiento (cuenta compartida). Pide al dueño que lo ajuste.");
+        }
+    }
+
+    private static boolean touchesSharedAccount(Transaction t, Set<Long> sharedIds) {
+        return sharedIds.contains(t.getAccount().getId())
+                || (t.getDestinationAccount() != null && sharedIds.contains(t.getDestinationAccount().getId()));
     }
 
     /** Recalcula el plan a meses cuando se edita su gasto; solo puede seguir siendo un gasto en tarjeta de crédito. */
@@ -673,6 +695,7 @@ public class TransactionService {
                 .description(t.getDescription())
                 .senderOrRecipient(t.getSenderOrRecipient())
                 .debtTicketId(t.getDebtTicketId())
+                .createdByUsername(t.getUser() != null ? t.getUser().getUsername() : null)
                 .installmentPlanId(t.getInstallmentPlanId())
                 .installmentMonths(t.getInstallmentPlanId() != null
                         ? installmentPlanRepository.findById(t.getInstallmentPlanId()).map(InstallmentPlan::getMonths).orElse(null)

@@ -40,6 +40,7 @@ public class DebtTicketService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final DebtTicketPaymentRepository paymentRepository;
+    private final AccountAccessService accountAccessService;
 
     @Transactional
     public DebtTicketResponse createDebtTicket(Long userId, DebtTicketRequest request) {
@@ -172,8 +173,7 @@ public class DebtTicketService {
             throw new IllegalArgumentException("Este ticket es a abonos: registra cada pago como un abono.");
         }
 
-        Account account = accountRepository.findByIdAndUserId(request.getAccountId(), userId)
-                .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+        Account account = accountAccessService.findAccessible(request.getAccountId(), userId);
 
         BigDecimal totalTicket = ticket.getTotalAmount() != null ? ticket.getTotalAmount() : BigDecimal.ZERO;
         BigDecimal received = request.getAmountReceived() != null ? request.getAmountReceived() : totalTicket;
@@ -234,8 +234,7 @@ public class DebtTicketService {
         BigDecimal amount = request.getAmount();
         validateInstallmentAmount(ticket, amount);
 
-        Account account = accountRepository.findByIdAndUserId(request.getAccountId(), userId)
-                .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+        Account account = accountAccessService.findAccessible(request.getAccountId(), userId);
         if (account.getType() == Account.AccountType.REWARDS) {
             throw new IllegalArgumentException("Un abono en dinero no puede recibirse en una tarjeta de recompensas.");
         }

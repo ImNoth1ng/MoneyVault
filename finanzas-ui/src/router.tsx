@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MainLayout } from './components/layouts/MainLayout';
 import { useAuthStore } from './store/authStore';
 import { isTokenExpired } from './utils/jwtUtils';
@@ -11,10 +11,12 @@ import DebtorsPage from './pages/DebtorsPage';
 import { SnapshotsPage } from './pages/SnapshotsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import InvestmentsPage from './pages/InvestmentsPage';
+import AcceptInvitationPage from './pages/AcceptInvitationPage';
 
 // Protected Route Wrapper
 const ProtectedRoute = () => {
     const { isAuthenticated, isLoading, token, logout } = useAuthStore();
+    const location = useLocation();
 
     if (isLoading) {
         return (
@@ -33,7 +35,8 @@ const ProtectedRoute = () => {
         if (isAuthenticated || currentToken) {
             logout();
         }
-        return <Navigate to="/login" replace />;
+        // Recordar a dónde iba (por ejemplo, un enlace de invitación) para volver después del login
+        return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
     }
 
     return <Outlet />;
@@ -88,6 +91,10 @@ export const router = createBrowserRouter([
                     {
                         path: 'snapshots',
                         element: <SnapshotsPage />,
+                    },
+                    {
+                        path: 'invitaciones/:token',
+                        element: <AcceptInvitationPage />,
                     },
                 ],
             },

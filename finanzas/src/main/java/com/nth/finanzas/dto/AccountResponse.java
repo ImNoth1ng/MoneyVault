@@ -53,6 +53,13 @@ public class AccountResponse {
     private Integer b50Count;
     @Schema(description = "Cantidad de billetes de $20", example = "10")
     private Integer b20Count;
+    @Schema(description = "La cuenta tiene miembros además del dueño; su saldo no entra en el dinero libre de nadie")
+    private Boolean shared;
+    @Schema(description = "Rol del usuario actual en la cuenta", example = "OWNER")
+    private String role;
+    private Long ownerId;
+    private String ownerUsername;
+    private java.util.List<AccountMemberResponse> members;
     @Schema(description = "Fecha de creación", example = "2026-08-04T10:30:00")
     private LocalDateTime createdAt;
 }

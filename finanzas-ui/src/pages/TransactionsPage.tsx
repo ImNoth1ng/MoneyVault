@@ -22,7 +22,7 @@ import {
   Pencil,
   Zap,
   SlidersHorizontal,
-  CreditCard, CalendarClock } from 'lucide-react';
+  CreditCard, CalendarClock, Users } from 'lucide-react';
 import {
   useTransactions,
   useCreateTransaction,
@@ -31,6 +31,7 @@ import {
   useDeleteRecurringTransaction,
 } from '../hooks/useTransactions';
 import { useAccounts } from '../hooks/useAccounts';
+import { useAuthStore } from '../store/authStore';
 import { TransactionModal } from '../components/features/TransactionModal';
 import { RecurringTransactionModal } from '../components/features/RecurringTransactionModal';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -265,6 +266,7 @@ export const TransactionsPage = () => {
   }, [transactions, currentMonthKey]);
 
   // Transacciones acotadas al mes seleccionado (para alimentar KPIs del mes)
+  const currentUserId = useAuthStore((st) => st.user?.id);
   const monthTransactions = useMemo(() => {
     if (selectedMonth === 'ALL') return transactions;
     return transactions.filter((tx) => {
@@ -273,16 +275,20 @@ export const TransactionsPage = () => {
     });
   }, [transactions, selectedMonth]);
 
-  // KPIs calculados sobre el mes seleccionado
+  // Movimientos registrados por otros miembros en cuentas compartidas: visibles, pero no son tuyos
+  const isMine = (tx: { userId?: string | number }) =>
+    tx.userId === undefined || currentUserId === undefined || String(tx.userId) === String(currentUserId);
+
+  // KPIs calculados sobre el mes seleccionado (solo tus movimientos)
   const totalExpenses = useMemo(() => {
     return monthTransactions
-      .filter((t) => t.type === 'EXPENSE')
+      .filter((t) => t.type === 'EXPENSE' && isMine(t))
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   }, [monthTransactions]);
 
   const totalIncomes = useMemo(() => {
     return monthTransactions
-      .filter((t) => t.type === 'INCOME')
+      .filter((t) => t.type === 'INCOME' && isMine(t))
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   }, [monthTransactions]);
 
@@ -1003,6 +1009,12 @@ export const TransactionsPage = () => {
                             <span>{tx.senderOrRecipient}</span>
                           </p>
                         )}
+                        {!isMine(tx) && tx.createdByUsername && (
+                          <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded text-[9px] font-bold border bg-cyan-950/80 text-cyan-300 border-cyan-500/30">
+                            <Users className="w-2.5 h-2.5" />
+                            <span>Registrado por {tx.createdByUsername}</span>
+                          </span>
+                        )}
                         {tx.installmentPlanId && (
                           <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded text-[9px] font-bold border bg-cyan-950/80 text-cyan-300 border-cyan-500/30">
                             <CalendarClock className="w-2.5 h-2.5" />
@@ -1086,6 +1098,12 @@ export const TransactionsPage = () => {
                       {/* Acciones: Adjuntar a Ticket, Editar y Eliminar */}
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1">
+                          {!isMine(tx) ? (
+                            <span className="text-[10px] font-semibold text-slate-500" title="Solo quien lo registró puede editarlo">
+                              Solo lectura
+                            </span>
+                          ) : (
+                          <>
                           {isExpense && !tx.debtTicketId && (
                             <button
                               onClick={() => handleOpenEditTransaction(tx, true)}
@@ -1109,6 +1127,8 @@ export const TransactionsPage = () => {
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
+                          </>
+                          )}
                         </div>
                       </td>
                     </tr>

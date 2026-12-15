@@ -7,7 +7,7 @@ import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
 import { useTransactions } from '../../hooks/useTransactions';
 import { usePortfolioSummary } from '../../hooks/useInvestments';
 import { estimateRewardsValue, formatCurrency, formatDate, formatPoints, getCreditCardDueInfo, isPointsAccount } from '../../utils/formatters';
-import { computeFinancialSummary, getGlobalSnapshots } from '../../utils/financeCalc';
+import { computeFinancialSummary, getGlobalSnapshots, toNumber } from '../../utils/financeCalc';
 import { Link } from 'react-router-dom';
 import { TransactionModal } from './TransactionModal';
 import { InstallmentDueSummary, InstallmentPlansPanel } from './InstallmentPlansPanel';
@@ -335,7 +335,7 @@ export const Dashboard = () => {
       </div>
 
       {/* FUERA DEL DINERO LIBRE: saldos que se muestran pero no son liquidez */}
-      {(rewardsAccounts.length > 0 || summary.installmentTickets.length > 0) && (
+      {(rewardsAccounts.length > 0 || summary.installmentTickets.length > 0 || summary.sharedAccounts.length > 0) && (
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fuera del Dinero Libre</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -353,6 +353,33 @@ export const Dashboard = () => {
                 </div>
                 <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl flex-shrink-0 ml-2">
                   <HandCoins className="w-6 h-6" />
+                </div>
+              </Link>
+            )}
+            {summary.sharedAccounts.length > 0 && (
+              <Link
+                to="/accounts?type=SHARED"
+                className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/20 hover:border-cyan-500/40 transition space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-cyan-400 truncate">Cuentas Compartidas</p>
+                    <p className="text-xl sm:text-2xl font-mono font-black text-white truncate">{formatCurrency(summary.sharedTotal)}</p>
+                  </div>
+                  <div className="p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl flex-shrink-0 ml-2">
+                    <Users className="w-6 h-6" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  {summary.sharedAccounts.slice(0, 4).map((a) => (
+                    <div key={a.id} className="flex items-center justify-between text-[11px] gap-2">
+                      <span className="text-slate-300 font-semibold truncate">
+                        {a.name}
+                        <span className="text-slate-500 font-medium"> • {(a.members?.length ?? 0)} miembros</span>
+                      </span>
+                      <span className="font-mono font-bold text-slate-200 flex-shrink-0">{formatCurrency(toNumber(a.currentBalance), a.currency)}</span>
+                    </div>
+                  ))}
                 </div>
               </Link>
             )}

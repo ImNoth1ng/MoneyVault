@@ -14,6 +14,11 @@ public class DatabaseFixer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         try {
+            // Filas previas a la columna de versión (bloqueo optimista)
+            jdbcTemplate.execute("UPDATE accounts SET version = 0 WHERE version IS NULL");
+        } catch (Exception ignored) {
+        }
+        try {
             jdbcTemplate.execute("ALTER TABLE users MODIFY COLUMN password VARCHAR(255) NULL");
             System.out.println("DB FIX: Made 'password' column nullable.");
         } catch (Exception e) {

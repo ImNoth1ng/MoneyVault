@@ -112,14 +112,46 @@ export interface Account {
   b50Count?: number;
   b20Count?: number;
 
+  // Cuentas compartidas
+  shared?: boolean;
+  role?: 'OWNER' | 'MEMBER';
+  ownerId?: string | number;
+  ownerUsername?: string;
+  members?: AccountMember[];
+
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface AccountMember {
+  userId: string | number;
+  username: string;
+  role: 'OWNER' | 'MEMBER';
+  joinedAt?: string;
+}
+
+export type InvitationStatus = 'PENDING' | 'USED' | 'EXPIRED' | 'REVOKED';
+
+export interface AccountInvitation {
+  id: string | number;
+  accountId: string | number;
+  accountName: string;
+  accountType: string;
+  invitedByUsername: string;
+  targetUsernameOrEmail?: string | null;
+  token?: string | null;
+  status: InvitationStatus;
+  expiresAt: string;
+  usedAt?: string | null;
+  usedByUsername?: string | null;
+  createdAt?: string;
 }
 
 // Interfaces de transacciones
 export interface Transaction {
   id: string | number;
   userId?: string | number;
+  createdByUsername?: string | null;
   accountId: string | number;
   accountName?: string;
   accountType?: string;

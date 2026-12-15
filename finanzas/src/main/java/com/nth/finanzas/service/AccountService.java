@@ -6,6 +6,11 @@ import com.nth.finanzas.dto.AccountDefaultType;
 import com.nth.finanzas.model.Account;
 import com.nth.finanzas.model.User;
 import com.nth.finanzas.repository.AccountRepository;
+import com.nth.finanzas.repository.AccountInvitationRepository;
+import com.nth.finanzas.repository.AccountMemberRepository;
+import com.nth.finanzas.dto.AccountMemberResponse;
+import com.nth.finanzas.model.AccountMember;
+import java.util.ArrayList;
 import com.nth.finanzas.repository.DebtTicketPaymentRepository;
 import com.nth.finanzas.repository.InstallmentPlanRepository;
 import com.nth.finanzas.repository.UserRepository;
@@ -27,6 +32,9 @@ public class AccountService {
     private final BalanceSnapshotService balanceSnapshotService;
     private final DebtTicketPaymentRepository debtTicketPaymentRepository;
     private final InstallmentPlanRepository installmentPlanRepository;
+    private final AccountAccessService accountAccessService;
+    private final AccountMemberRepository accountMemberRepository;
+    private final AccountInvitationRepository accountInvitationRepository;
 
     public AccountResponse createAccount(Long userId, AccountRequest request) {
         User user = userRepository.findById(userId)
@@ -59,17 +67,18 @@ public class AccountService {
         return mapToResponse(savedAccount);
     }
 
+    /** Cuentas propias y las compartidas conmigo. */
+    @Transactional(readOnly = true)
     public List<AccountResponse> getAccountsByUserId(Long userId) {
-        return accountRepository.findByUserId(userId)
+        return accountAccessService.findAllAccessible(userId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(a -> mapToResponse(a, userId))
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public AccountResponse getAccountById(Long userId, Long accountId) {
-        Account account = accountRepository.findByIdAndUserId(accountId, userId)
-            .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
-        return mapToResponse(account);
+        return mapToResponse(accountAccessService.findAccessible(accountId, userId), userId);
     }
 
     @Transactional
@@ -187,12 +196,40 @@ public class AccountService {
         // Los abonos de tickets conservan el nombre de la cuenta y se desvinculan
         debtTicketPaymentRepository.detachFromAccount(account.getId());
         installmentPlanRepository.deleteByCreditAccountId(account.getId());
+        accountInvitationRepository.deleteByAccountId(account.getId());
+        accountMemberRepository.deleteByAccountId(account.getId());
         account.getSnapshots().clear();
         accountRepository.delete(account);
     }
 
     private AccountResponse mapToResponse(Account account) {
+        return mapToResponse(account, account.getUser().getId());
+    }
+
+    AccountResponse mapToResponse(Account account, Long viewerId) {
+        List<AccountMember> memberRows = accountMemberRepository.findByAccountIdOrderByJoinedAtAsc(account.getId());
+        boolean shared = !memberRows.isEmpty();
+        List<AccountMemberResponse> members = new ArrayList<>();
+        if (shared) {
+            members.add(AccountMemberResponse.builder()
+                    .userId(account.getUser().getId())
+                    .username(account.getUser().getUsername())
+                    .role("OWNER")
+                    .joinedAt(account.getCreatedAt())
+                    .build());
+            memberRows.forEach(m -> members.add(AccountMemberResponse.builder()
+                    .userId(m.getUser().getId())
+                    .username(m.getUser().getUsername())
+                    .role("MEMBER")
+                    .joinedAt(m.getJoinedAt())
+                    .build()));
+        }
         return AccountResponse.builder()
+                .shared(shared)
+                .role(AccountAccessService.isOwner(account, viewerId) ? "OWNER" : "MEMBER")
+                .ownerId(account.getUser().getId())
+                .ownerUsername(account.getUser().getUsername())
+                .members(members)
                 .id(account.getId())
                 .name(account.getName())
                 .type(account.getType().toString())

@@ -95,6 +95,11 @@ public class Account {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // Bloqueo optimista: varias personas pueden mover el saldo de una cuenta compartida a la vez
+    @Version
+    @Column(name = "version", columnDefinition = "BIGINT NOT NULL DEFAULT 0")
+    private Long version;
+
     // Sin cascada: al eliminar la cuenta los snapshots se desvinculan y se conservan en el histórico
     @OneToMany(mappedBy = "account")
     @Builder.Default

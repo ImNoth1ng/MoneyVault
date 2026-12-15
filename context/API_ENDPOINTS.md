@@ -314,6 +314,35 @@ Suma el abono a la cuenta, crea un movimiento INCOME (categoría "Abono de Ticke
 
 ---
 
+## Cuentas Compartidas
+
+Reglas:
+- El dueño (`account.user`) invita; los miembros pueden registrar ingresos, gastos y transferencias desde o hacia la cuenta (por ejemplo, de su cuenta personal a la compartida).
+- Todos los miembros ven todos los movimientos que tocan la cuenta (`GET /transactions` incluye `createdByUsername`). Solo quien registró un movimiento puede editarlo o eliminarlo.
+- Solo el dueño configura, ajusta el saldo, elimina o comparte la cuenta. Se pueden compartir cuentas DEBIT, CASH, VALES e INVESTMENT.
+- El saldo de una cuenta compartida **no suma al dinero libre** de nadie (ni del dueño ni de los miembros).
+- `GET /accounts` devuelve las cuentas propias y las compartidas conmigo, con `shared`, `role` (OWNER/MEMBER), `ownerUsername` y `members[]`.
+- Si dos miembros modifican el saldo al mismo tiempo, una de las peticiones responde **409 Conflict** (bloqueo optimista); basta con reintentar.
+
+### Crear invitación (dueño)
+**POST** `/api/v1/accounts/{accountId}/invitations`
+```json
+{ "targetUsernameOrEmail": "beto" }
+```
+`targetUsernameOrEmail` es opcional; si se indica, solo ese usuario puede aceptarla. Devuelve `token`, `expiresAt` (72 h) y `status`. Enlace del frontend: `/invitaciones/{token}`.
+
+### Listar / cancelar invitaciones (dueño)
+**GET** `/api/v1/accounts/{accountId}/invitations` · **DELETE** `/api/v1/accounts/{accountId}/invitations/{invitationId}`
+
+### Vista previa y aceptación
+**GET** `/api/v1/invitations/{token}`: cuenta, quién invita y `status` (PENDING, USED, EXPIRED, REVOKED). No incluye el token.
+**POST** `/api/v1/invitations/{token}/accept`: une al usuario actual. Cada invitación sirve **una sola vez** (la fila se bloquea durante la aceptación). Se rechaza si expiró, fue cancelada, ya se usó, es para otro usuario, o si quien acepta ya es dueño o miembro.
+
+### Quitar miembro / salir
+**DELETE** `/api/v1/accounts/{accountId}/members/{userId}`: el dueño quita a un miembro, o un miembro sale por su cuenta. Los movimientos ya registrados se conservan; quien sale ya no puede modificarlos.
+
+---
+
 ## Compras a Meses (MSI / con intereses)
 
 ### Registrar compra a meses

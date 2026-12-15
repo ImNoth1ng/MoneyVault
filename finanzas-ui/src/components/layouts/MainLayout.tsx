@@ -1,5 +1,6 @@
 import { ReactNode, useState } from 'react';
-import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, KeyRound, ArrowLeftRight, Gift } from 'lucide-react';
+import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, KeyRound, ArrowLeftRight, Gift, UsersRound, Link2 } from 'lucide-react';
+import { extractInvitationToken } from '../../services/sharingService';
 import { useAuthStore } from '../../store/authStore';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChangePasswordModal } from '../features/ChangePasswordModal';
@@ -19,12 +20,20 @@ export const MainLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Unirse a una cuenta compartida pegando el código o el enlace de invitación
+  const joinWithCode = () => {
+    const value = window.prompt('Pega el código o el enlace de invitación a la cuenta compartida');
+    const token = value ? extractInvitationToken(value) : '';
+    if (token) navigate(`/invitaciones/${encodeURIComponent(token)}`);
+  };
+
   const navItems: NavItem[] = [
     { icon: <BarChart3 className="w-5 h-5" />, label: 'Dashboard', shortLabel: 'Dashboard', href: '/' },
     { icon: <Wallet className="w-5 h-5" />, label: 'Cuentas de Débito', shortLabel: 'Débito', href: '/accounts?type=DEBIT' },
     { icon: <CreditCard className="w-5 h-5" />, label: 'Tarjetas de Crédito', shortLabel: 'Crédito', href: '/accounts?type=CREDIT' },
     { icon: <Banknote className="w-5 h-5" />, label: 'Efectivo', shortLabel: 'Efectivo', href: '/accounts?type=CASH' },
     { icon: <Gift className="w-5 h-5" />, label: 'Recompensas y Puntos', shortLabel: 'Recompensas', href: '/accounts?type=REWARDS' },
+    { icon: <UsersRound className="w-5 h-5" />, label: 'Cuentas Compartidas', shortLabel: 'Compartidas', href: '/accounts?type=SHARED' },
     { icon: <TrendingUp className="w-5 h-5" />, label: 'Inversiones', shortLabel: 'Inversiones', href: '/inversiones' },
     { icon: <ArrowLeftRight className="w-5 h-5" />, label: 'Movimientos', shortLabel: 'Movimientos', href: '/movimientos' },
     { icon: <Users className="w-5 h-5" />, label: 'Deudores y Tickets', shortLabel: 'Deudores', href: '/debtors' },
@@ -123,6 +132,14 @@ export const MainLayout = () => {
             </div>
           )}
           <button
+            onClick={joinWithCode}
+            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 transition text-xs font-bold"
+            title="Unirme a una cuenta compartida con código"
+          >
+            <Link2 className="w-4 h-4 text-cyan-400" />
+            {isSidebarOpen && <span>Unirme con código</span>}
+          </button>
+          <button
             onClick={() => setIsChangePasswordModalOpen(true)}
             className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition text-xs font-bold"
             title="Cambiar contraseña"
@@ -168,6 +185,13 @@ export const MainLayout = () => {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={joinWithCode}
+            className="p-2 text-slate-400 hover:text-cyan-400 rounded-xl hover:bg-slate-800 transition"
+            title="Unirme a una cuenta compartida con código"
+          >
+            <Link2 className="w-4 h-4 text-cyan-400" />
+          </button>
           <button
             onClick={() => setIsChangePasswordModalOpen(true)}
             className="p-2 text-slate-400 hover:text-emerald-400 rounded-xl hover:bg-slate-800 transition"
