@@ -86,7 +86,8 @@ public class Account {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
+    // Sin cascada: al eliminar la cuenta los snapshots se desvinculan y se conservan en el histórico
+    @OneToMany(mappedBy = "account")
     @Builder.Default
     private Set<BalanceSnapshot> snapshots = new HashSet<>();
 

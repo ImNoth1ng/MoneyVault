@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountService } from '../services/accountService';
-import { Account, AccountDefaultType } from '../types';
+import { Account, AccountDefaultType, SnapshotFrequency } from '../types';
 
 export const useAccounts = () => {
   return useQuery({
@@ -86,7 +86,7 @@ export const useCreateSnapshot = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ accountId, frequency }: { accountId: string | number; frequency?: 'MONTHLY' | 'FIFTEEN_DAYS' | 'FORTNIGHTLY' }) =>
+    mutationFn: ({ accountId, frequency }: { accountId: string | number; frequency?: SnapshotFrequency }) =>
       accountService.createSnapshot(accountId, frequency),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['balance-snapshots'] });
@@ -98,8 +98,23 @@ export const useCreateGlobalSnapshot = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ customAmount, frequency }: { customAmount: number; frequency?: 'MONTHLY' | 'FIFTEEN_DAYS' | 'FORTNIGHTLY' }) =>
-      accountService.createGlobalSnapshot(customAmount, frequency),
+    mutationFn: (params: {
+      snapshotType?: 'GLOBAL' | 'DEBTOR';
+      frequency?: SnapshotFrequency;
+      customAmount?: number;
+      notes?: string;
+    }) => accountService.createGlobalSnapshot(params),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance-snapshots'] });
+    },
+  });
+};
+
+export const useDeleteSnapshot = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (snapshotId: string | number) => accountService.deleteSnapshot(snapshotId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['balance-snapshots'] });
     },

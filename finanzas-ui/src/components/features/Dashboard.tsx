@@ -7,6 +7,7 @@ import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
 import { useTransactions } from '../../hooks/useTransactions';
 import { usePortfolioSummary } from '../../hooks/useInvestments';
 import { formatCurrency, formatDate, getCreditCardDueInfo } from '../../utils/formatters';
+import { computeFinancialSummary, getGlobalSnapshots } from '../../utils/financeCalc';
 import { Link } from 'react-router-dom';
 import { TransactionModal } from './TransactionModal';
 
@@ -39,29 +40,18 @@ export const Dashboard = () => {
     );
   }
 
-  // 1. DÉBITO, EFECTIVO Y LIQUIDEZ TOTAL
-  const liquidityAccounts = accounts.filter(
-    (a) => (a.type === 'DEBIT' || a.type === 'CASH') && a.setAside !== true
-  );
-  const setAsideLiquidityAccounts = accounts.filter(
-    (a) => (a.type === 'DEBIT' || a.type === 'CASH') && a.setAside === true
-  );
-  const totalLiquidityDebit = liquidityAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
-  const totalSetAsideLiquidity = setAsideLiquidityAccounts.reduce(
-    (sum, a) => sum + parseFloat(String(a.currentBalance || 0)),
-    0
-  );
-
-  // 2. TARJETAS DE CRÉDITO
-  const creditAccounts = accounts.filter((a) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD');
-  const creditDebtTotal = creditAccounts.reduce((sum, a) => {
-    const used = a.usedCredit !== undefined ? parseFloat(String(a.usedCredit)) : parseFloat(String(a.currentBalance || 0));
-    return sum + used;
-  }, 0);
-
-  // 3. DEUDAS POR COBRAR (Solo tickets pendientes, no pagados)
-  const pendingTickets = tickets.filter((t) => !Boolean(t.isPaid || t.status === 'PAID'));
-  const totalPendingReceivable = pendingTickets.reduce((sum, t) => sum + parseFloat(String(t.totalAmount || 0)), 0);
+  // 1-3, 5. Liquidez, crédito, por cobrar y dinero libre (reglas centralizadas en utils/financeCalc.ts)
+  const summary = computeFinancialSummary(accounts, tickets);
+  const {
+    liquidityAccounts,
+    creditAccounts,
+    pendingTickets,
+    liquidity: totalLiquidityDebit,
+    setAsideLiquidity: totalSetAsideLiquidity,
+    creditDebt: creditDebtTotal,
+    pendingReceivable: totalPendingReceivable,
+    freeMoney: dineroLibre,
+  } = summary;
 
   // Ordenar préstamos (tickets pendientes) por fecha de creación del ticket (más reciente primero)
   const sortedPendingTickets = [...pendingTickets].sort((a, b) => {
@@ -74,18 +64,14 @@ export const Dashboard = () => {
   });
 
   // 4. INVERSIONES (Valor de portafolio consolidado: líquido + activos valorizados)
-  const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
+  const investmentAccounts = summary.investmentAccounts;
   const totalInvestmentBalance = portfolioSummary?.totalPortfolioValueMxn !== undefined
     ? Number(portfolioSummary.totalPortfolioValueMxn)
     : investmentAccounts.reduce((sum, a) => sum + parseFloat(String(a.currentBalance || 0)), 0);
 
-  // 5. DINERO LIBRE (Liquidez + Pendiente por Cobrar - Deudas Crédito)
-  const dineroLibre = (totalLiquidityDebit + totalPendingReceivable) - creditDebtTotal;
-
   // 6. SNAPSHOT ANALYSIS & SEMÁFORO LOGIC
-  const sortedSnapshots = [...snapshots].sort((a: any, b: any) => 
-    new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime()
-  );
+  // Solo se comparan snapshots GLOBAL (dinero libre); los de cuentas individuales no son comparables
+  const sortedSnapshots = getGlobalSnapshots(snapshots);
 
   const lastSnapshot = sortedSnapshots.length > 0 ? sortedSnapshots[0] : null;
   const previousSnapshotAmount = lastSnapshot ? parseFloat(String(lastSnapshot.snapshotAmount || 0)) : null;
@@ -123,7 +109,7 @@ export const Dashboard = () => {
     setModalError(null);
     try {
       await createGlobalSnapshotMutation.mutateAsync({
-        customAmount: dineroLibre,
+        snapshotType: 'GLOBAL',
         frequency: selectedFrequency,
       });
       setSnapshotFeedback(`¡Snapshot Global de Dinero Libre (${formatCurrency(dineroLibre)}) guardado correctamente!`);

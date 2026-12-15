@@ -1,5 +1,5 @@
 import apiClient from '../lib/apiClient';
-import { Account, AccountDefaultType } from '../types';
+import { Account, AccountDefaultType, BalanceSnapshot, SnapshotFrequency } from '../types';
 
 const client = apiClient.getClient();
 
@@ -38,26 +38,41 @@ export const accountService = {
     await client.delete(`/accounts/${id}`);
   },
 
-  createSnapshot: async (accountId: string | number, frequency: 'MONTHLY' | 'FIFTEEN_DAYS' | 'FORTNIGHTLY' = 'FIFTEEN_DAYS') => {
-    const { data } = await client.post(`/accounts/${accountId}/snapshots`, { frequency });
+  createSnapshot: async (accountId: string | number, frequency: SnapshotFrequency = 'FIFTEEN_DAYS'): Promise<BalanceSnapshot> => {
+    const { data } = await client.post<BalanceSnapshot>(`/accounts/${accountId}/snapshots`, { frequency });
     return data;
   },
 
-  createGlobalSnapshot: async (customAmount: number, frequency: 'MONTHLY' | 'FIFTEEN_DAYS' | 'FORTNIGHTLY' = 'FIFTEEN_DAYS') => {
-    const { data } = await client.post('/accounts/snapshots/global', {
-      customAmount,
-      frequency,
+  /**
+   * Snapshot sin cuenta (GLOBAL = dinero libre, DEBTOR = por cobrar).
+   * El monto lo calcula el servidor; customAmount solo se usa como override explícito.
+   */
+  createGlobalSnapshot: async (params: {
+    snapshotType?: 'GLOBAL' | 'DEBTOR';
+    frequency?: SnapshotFrequency;
+    customAmount?: number;
+    notes?: string;
+  }): Promise<BalanceSnapshot> => {
+    const { data } = await client.post<BalanceSnapshot>('/accounts/snapshots/global', {
+      snapshotType: params.snapshotType ?? 'GLOBAL',
+      frequency: params.frequency ?? 'FIFTEEN_DAYS',
+      customAmount: params.customAmount,
+      notes: params.notes,
     });
     return data;
   },
 
-  getSnapshots: async (accountId: string | number) => {
-    const { data } = await client.get(`/accounts/${accountId}/snapshots`);
+  getSnapshots: async (accountId: string | number): Promise<BalanceSnapshot[]> => {
+    const { data } = await client.get<BalanceSnapshot[]>(`/accounts/${accountId}/snapshots`);
     return data;
   },
 
-  getAllSnapshots: async () => {
-    const { data } = await client.get('/accounts/snapshots/user');
+  getAllSnapshots: async (): Promise<BalanceSnapshot[]> => {
+    const { data } = await client.get<BalanceSnapshot[]>('/accounts/snapshots/user');
     return data;
+  },
+
+  deleteSnapshot: async (snapshotId: string | number): Promise<void> => {
+    await client.delete(`/accounts/snapshots/${snapshotId}`);
   },
 };

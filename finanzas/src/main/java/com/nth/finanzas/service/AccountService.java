@@ -4,10 +4,8 @@ import com.nth.finanzas.dto.AccountRequest;
 import com.nth.finanzas.dto.AccountResponse;
 import com.nth.finanzas.dto.AccountDefaultType;
 import com.nth.finanzas.model.Account;
-import com.nth.finanzas.model.BalanceSnapshot;
 import com.nth.finanzas.model.User;
 import com.nth.finanzas.repository.AccountRepository;
-import com.nth.finanzas.repository.BalanceSnapshotRepository;
 import com.nth.finanzas.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +22,7 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
-    private final BalanceSnapshotRepository balanceSnapshotRepository;
+    private final BalanceSnapshotService balanceSnapshotService;
 
     public AccountResponse createAccount(Long userId, AccountRequest request) {
         User user = userRepository.findById(userId)
@@ -50,8 +48,8 @@ public class AccountService {
 
         Account savedAccount = accountRepository.save(account);
 
-        // Auto-create snapshot on account creation
-        autoCreateSnapshot(user, savedAccount);
+        // Snapshot inicial de la cuenta
+        balanceSnapshotService.recordAccountBalanceChange(savedAccount);
 
         return mapToResponse(savedAccount);
     }
@@ -69,15 +67,24 @@ public class AccountService {
         return mapToResponse(account);
     }
 
+    @Transactional
     public AccountResponse updateAccount(Long userId, Long accountId, AccountRequest request) {
         Account account = accountRepository.findByIdAndUserId(accountId, userId)
                 .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
 
+        BigDecimal previousBalance = account.getCurrentBalance();
+        Account.AccountType previousType = account.getType();
+
         updateAccountFields(account, request);
         Account updatedAccount = accountRepository.save(account);
 
-        // Auto-create snapshot on account update
-        autoCreateSnapshot(updatedAccount.getUser(), updatedAccount);
+        // Solo se registra snapshot si cambió el saldo o el tipo (renombrar no debe ensuciar el histórico)
+        boolean balanceChanged = previousBalance == null
+                ? updatedAccount.getCurrentBalance() != null
+                : updatedAccount.getCurrentBalance() == null || previousBalance.compareTo(updatedAccount.getCurrentBalance()) != 0;
+        if (balanceChanged || previousType != updatedAccount.getType()) {
+            balanceSnapshotService.recordAccountBalanceChange(updatedAccount);
+        }
 
         return mapToResponse(updatedAccount);
     }
@@ -143,42 +150,14 @@ public class AccountService {
         return Math.min(31, Math.max(1, day));
     }
 
+    @Transactional
     public void deleteAccount(Long userId, Long accountId) {
         Account account = accountRepository.findByIdAndUserId(accountId, userId)
                 .orElseThrow(() -> new RuntimeException("Cuenta no encontrada o no autorizada"));
+        // Conservar el histórico: los snapshots quedan desvinculados con el nombre de la cuenta
+        balanceSnapshotService.detachSnapshotsFromAccount(account);
+        account.getSnapshots().clear();
         accountRepository.delete(account);
-    }
-
-    private void autoCreateSnapshot(User user, Account account) {
-        try {
-            BalanceSnapshot.SnapshotType sType = mapAccountTypeToSnapshotType(account.getType());
-            BalanceSnapshot snapshot = BalanceSnapshot.builder()
-                    .user(user)
-                    .account(account)
-                    .snapshotAmount(account.getCurrentBalance())
-                    .snapshotDate(LocalDateTime.now())
-                    .frequency(BalanceSnapshot.SnapshotFrequency.MONTHLY)
-                    .snapshotType(sType)
-                    .notes("Auto-snapshot al actualizar " + account.getName())
-                    .build();
-            balanceSnapshotRepository.save(snapshot);
-        } catch (Exception e) {
-            System.err.println("Auto-snapshot generation exception: " + e.getMessage());
-        }
-    }
-
-    private BalanceSnapshot.SnapshotType mapAccountTypeToSnapshotType(Account.AccountType accountType) {
-        if (accountType == null) return BalanceSnapshot.SnapshotType.ACCOUNT;
-        switch (accountType) {
-            case CREDIT:
-                return BalanceSnapshot.SnapshotType.CREDIT_CARD;
-            case CASH:
-                return BalanceSnapshot.SnapshotType.CASH;
-            case INVESTMENT:
-                return BalanceSnapshot.SnapshotType.INVESTMENT;
-            default:
-                return BalanceSnapshot.SnapshotType.ACCOUNT;
-        }
     }
 
     private AccountResponse mapToResponse(Account account) {

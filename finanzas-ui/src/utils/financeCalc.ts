@@ -1,0 +1,74 @@
+import { Account, BalanceSnapshot, DebtTicket } from '../types';
+
+/**
+ * Reglas del Dinero Libre. Deben mantenerse en sincronía con
+ * finanzas/.../service/FinancialSummaryService.java (el servidor las usa para los snapshots).
+ *
+ * Dinero Libre = Liquidez (Débito + Efectivo no apartados) + Por cobrar (tickets de pago único) - Deuda de crédito
+ */
+
+export const toNumber = (v: unknown): number => {
+  const n = parseFloat(String(v ?? 0));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const sum = <T,>(items: T[], pick: (item: T) => unknown) =>
+  items.reduce((acc, item) => acc + toNumber(pick(item)), 0);
+
+export const isCreditAccount = (a: Account) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD';
+export const isLiquidAccountType = (a: Account) => a.type === 'DEBIT' || a.type === 'CASH';
+
+/** Cuentas que participan en el cálculo del dinero libre. */
+export const countsTowardsFreeMoney = (a: Account) => Boolean(a.type);
+
+export const isTicketPaid = (t: DebtTicket) => Boolean(t.isPaid || t.status === 'PAID');
+
+/** Tickets que cuentan como "por cobrar" inmediato en el dinero libre. */
+export const countsTowardsReceivable = (t: DebtTicket) => !isTicketPaid(t);
+
+export interface FinancialSummary {
+  liquidityAccounts: Account[];
+  setAsideAccounts: Account[];
+  creditAccounts: Account[];
+  investmentAccounts: Account[];
+  pendingTickets: DebtTicket[];
+  liquidity: number;
+  setAsideLiquidity: number;
+  creditDebt: number;
+  pendingReceivable: number;
+  freeMoney: number;
+}
+
+export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket[]): FinancialSummary => {
+  const eligible = accounts.filter(countsTowardsFreeMoney);
+
+  const liquidityAccounts = eligible.filter((a) => isLiquidAccountType(a) && a.setAside !== true);
+  const setAsideAccounts = eligible.filter((a) => isLiquidAccountType(a) && a.setAside === true);
+  const creditAccounts = eligible.filter(isCreditAccount);
+  const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
+  const pendingTickets = tickets.filter(countsTowardsReceivable);
+
+  const liquidity = sum(liquidityAccounts, (a) => a.currentBalance);
+  const setAsideLiquidity = sum(setAsideAccounts, (a) => a.currentBalance);
+  const creditDebt = sum(creditAccounts, (a) => (a.usedCredit !== undefined && a.usedCredit !== null ? a.usedCredit : a.currentBalance));
+  const pendingReceivable = sum(pendingTickets, (t) => t.totalAmount);
+
+  return {
+    liquidityAccounts,
+    setAsideAccounts,
+    creditAccounts,
+    investmentAccounts,
+    pendingTickets,
+    liquidity,
+    setAsideLiquidity,
+    creditDebt,
+    pendingReceivable,
+    freeMoney: liquidity + pendingReceivable - creditDebt,
+  };
+};
+
+/** Snapshots GLOBAL (dinero libre) ordenados del más reciente al más antiguo. */
+export const getGlobalSnapshots = (snapshots: BalanceSnapshot[]) =>
+  snapshots
+    .filter((s) => s.snapshotType === 'GLOBAL')
+    .sort((a, b) => new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime());
