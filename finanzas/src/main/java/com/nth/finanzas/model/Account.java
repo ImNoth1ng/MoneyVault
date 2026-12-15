@@ -65,6 +65,15 @@ public class Account {
     @Column(name = "default_transfer_destination")
     private Boolean defaultTransferDestination;
 
+    // Tarjetas de recompensas: el usuario elige si el saldo se maneja como dinero o como puntos
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reward_unit", length = 10)
+    private RewardUnit rewardUnit;
+
+    // Valor de referencia en la moneda de la cuenta por cada punto (solo informativo, nunca es liquidez)
+    @Column(name = "point_value", precision = 19, scale = 6)
+    private BigDecimal pointValue;
+
     @Column(name = "b1000_count")
     private Integer b1000Count;
 
@@ -103,6 +112,10 @@ public class Account {
     }
 
     public enum AccountType {
-        DEBIT, CREDIT, VALES, CASH, INVESTMENT
+        DEBIT, CREDIT, VALES, CASH, INVESTMENT, REWARDS
+    }
+
+    public enum RewardUnit {
+        MONEY, POINTS
     }
 }

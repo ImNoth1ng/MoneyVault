@@ -46,6 +46,7 @@ public class AccountService {
                 .b20Count(request.getB20Count())
                 .build();
 
+        applyRewardSettings(account, request);
         Account savedAccount = accountRepository.save(account);
 
         // Snapshot inicial de la cuenta
@@ -134,6 +135,7 @@ public class AccountService {
         if (request.getCurrentBalance() != null) account.setCurrentBalance(request.getCurrentBalance());
         if (request.getCurrency() != null) account.setCurrency(request.getCurrency());
         if (request.getSetAside() != null) account.setSetAside(request.getSetAside());
+        applyRewardSettings(account, request);
 
         if (request.getB1000Count() != null) account.setB1000Count(request.getB1000Count());
         if (request.getB500Count() != null) account.setB500Count(request.getB500Count());
@@ -141,6 +143,28 @@ public class AccountService {
         if (request.getB100Count() != null) account.setB100Count(request.getB100Count());
         if (request.getB50Count() != null) account.setB50Count(request.getB50Count());
         if (request.getB20Count() != null) account.setB20Count(request.getB20Count());
+    }
+
+    /** Solo las cuentas REWARDS guardan unidad (dinero o puntos) y valor por punto. */
+    private void applyRewardSettings(Account account, AccountRequest request) {
+        if (account.getType() != Account.AccountType.REWARDS) {
+            account.setRewardUnit(null);
+            account.setPointValue(null);
+            return;
+        }
+        if (request.getRewardUnit() != null) {
+            account.setRewardUnit(Account.RewardUnit.valueOf(request.getRewardUnit()));
+        } else if (account.getRewardUnit() == null) {
+            account.setRewardUnit(Account.RewardUnit.POINTS);
+        }
+        if (account.getRewardUnit() == Account.RewardUnit.POINTS) {
+            if (request.getPointValue() != null) account.setPointValue(request.getPointValue());
+        } else {
+            account.setPointValue(null);
+        }
+        // Una tarjeta de recompensas nunca es apartado ni tiene límite de crédito
+        account.setSetAside(false);
+        account.setCreditLimit(null);
     }
 
     private Integer sanitizeDayOfMonth(Integer day) {
@@ -172,6 +196,8 @@ public class AccountService {
                 .paymentDueDay(account.getPaymentDueDay())
                 .currency(account.getCurrency())
                 .setAside(Boolean.TRUE.equals(account.getSetAside()))
+                .rewardUnit(account.getRewardUnit() != null ? account.getRewardUnit().name() : null)
+                .pointValue(account.getPointValue())
                 .defaultExpense(Boolean.TRUE.equals(account.getDefaultExpense()))
                 .defaultIncome(Boolean.TRUE.equals(account.getDefaultIncome()))
                 .defaultTransferSource(Boolean.TRUE.equals(account.getDefaultTransferSource()))

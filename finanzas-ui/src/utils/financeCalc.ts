@@ -5,6 +5,7 @@ import { Account, BalanceSnapshot, DebtTicket } from '../types';
  * finanzas/.../service/FinancialSummaryService.java (el servidor las usa para los snapshots).
  *
  * Dinero Libre = Liquidez (Débito + Efectivo no apartados) + Por cobrar (tickets de pago único) - Deuda de crédito
+ * Vales, inversiones y recompensas/puntos NO son liquidez.
  */
 
 export const toNumber = (v: unknown): number => {
@@ -31,6 +32,7 @@ export interface FinancialSummary {
   setAsideAccounts: Account[];
   creditAccounts: Account[];
   investmentAccounts: Account[];
+  rewardsAccounts: Account[];
   pendingTickets: DebtTicket[];
   liquidity: number;
   setAsideLiquidity: number;
@@ -46,6 +48,7 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
   const setAsideAccounts = eligible.filter((a) => isLiquidAccountType(a) && a.setAside === true);
   const creditAccounts = eligible.filter(isCreditAccount);
   const investmentAccounts = accounts.filter((a) => a.type === 'INVESTMENT');
+  const rewardsAccounts = accounts.filter((a) => a.type === 'REWARDS');
   const pendingTickets = tickets.filter(countsTowardsReceivable);
 
   const liquidity = sum(liquidityAccounts, (a) => a.currentBalance);
@@ -58,6 +61,7 @@ export const computeFinancialSummary = (accounts: Account[], tickets: DebtTicket
     setAsideAccounts,
     creditAccounts,
     investmentAccounts,
+    rewardsAccounts,
     pendingTickets,
     liquidity,
     setAsideLiquidity,

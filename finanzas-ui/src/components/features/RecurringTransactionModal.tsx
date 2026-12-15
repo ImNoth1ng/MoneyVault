@@ -499,6 +499,7 @@ export const RecurringTransactionModal: React.FC<RecurringTransactionModalProps>
                 >
                   <option value="">-- Cuenta origen --</option>
                   {activeAccounts
+                    .filter((a) => a.type !== 'REWARDS')
                     .filter((a) => (txType === 'INVESTMENT' ? a.type !== 'INVESTMENT' : true))
                     .map((a) => (
                       <option key={a.id} value={a.id}>
@@ -520,7 +521,7 @@ export const RecurringTransactionModal: React.FC<RecurringTransactionModalProps>
                 >
                   <option value="">-- Cuenta destino --</option>
                   {(txType === 'INVESTMENT' ? investmentAccounts : activeAccounts)
-                    .filter((a) => String(a.id) !== String(selectedAccountId))
+                    .filter((a) => a.type !== 'REWARDS' && String(a.id) !== String(selectedAccountId))
                     .map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name} ({formatCurrency(Number(a.currentBalance) || 0)})

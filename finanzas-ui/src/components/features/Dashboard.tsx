@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Clock, Settings2 } from 'lucide-react';
+import { Wallet, TrendingUp, Users, Plus, ArrowRight, AlertCircle, Camera, CheckCircle2, AlertTriangle, Calendar, CreditCard, Banknote, FileText, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Clock, Settings2, Gift } from 'lucide-react';
 import { Card } from '../common/Card';
 import { LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useAllSnapshots, useCreateGlobalSnapshot } from '../../hooks/useAccounts';
 import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
 import { useTransactions } from '../../hooks/useTransactions';
 import { usePortfolioSummary } from '../../hooks/useInvestments';
-import { formatCurrency, formatDate, getCreditCardDueInfo } from '../../utils/formatters';
+import { estimateRewardsValue, formatCurrency, formatDate, formatPoints, getCreditCardDueInfo, isPointsAccount } from '../../utils/formatters';
 import { computeFinancialSummary, getGlobalSnapshots } from '../../utils/financeCalc';
 import { Link } from 'react-router-dom';
 import { TransactionModal } from './TransactionModal';
@@ -52,6 +52,13 @@ export const Dashboard = () => {
     pendingReceivable: totalPendingReceivable,
     freeMoney: dineroLibre,
   } = summary;
+
+  // Recompensas: se muestran aparte y nunca suman al dinero libre
+  const rewardsAccounts = summary.rewardsAccounts;
+  const rewardsPointsTotal = rewardsAccounts
+    .filter((a) => isPointsAccount(a))
+    .reduce((acc, a) => acc + parseFloat(String(a.currentBalance || 0)), 0);
+  const rewardsEstimatedValue = rewardsAccounts.reduce((acc, a) => acc + (estimateRewardsValue(a) ?? 0), 0);
 
   // Ordenar préstamos (tickets pendientes) por fecha de creación del ticket (más reciente primero)
   const sortedPendingTickets = [...pendingTickets].sort((a, b) => {
@@ -323,6 +330,34 @@ export const Dashboard = () => {
           </div>
         </Link>
       </div>
+
+      {/* FUERA DEL DINERO LIBRE: saldos que se muestran pero no son liquidez */}
+      {rewardsAccounts.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fuera del Dinero Libre</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Link
+              to="/accounts?type=REWARDS"
+              className="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/20 flex items-center justify-between hover:border-amber-500/40 transition"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-400 truncate">Recompensas (no líquido)</p>
+                <p className="text-xl sm:text-2xl font-mono font-black text-white truncate">
+                  {rewardsEstimatedValue > 0 ? formatCurrency(rewardsEstimatedValue) : formatPoints(rewardsPointsTotal)}
+                </p>
+                <p className="text-[10px] text-slate-400 font-semibold truncate">
+                  {rewardsAccounts.length} tarjeta(s)
+                  {rewardsPointsTotal > 0 ? ` • ${formatPoints(rewardsPointsTotal)}` : ''}
+                  {rewardsEstimatedValue > 0 ? ' • valor estimado' : ''}
+                </p>
+              </div>
+              <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl flex-shrink-0 ml-2">
+                <Gift className="w-6 h-6" />
+              </div>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* FECHAS LÍMITE DE PAGO Y CONTROL DE TARJETAS DE CRÉDITO */}
       <Card

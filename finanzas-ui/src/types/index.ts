@@ -5,7 +5,11 @@ export enum AccountType {
   VALES = 'VALES',
   CASH = 'CASH',
   INVESTMENT = 'INVESTMENT',
+  REWARDS = 'REWARDS',
 }
+
+/** Unidad del saldo de una tarjeta de recompensas: la elige el usuario. */
+export type RewardUnit = 'MONEY' | 'POINTS';
 
 export type AccountDefaultType =
   | 'EXPENSE'
@@ -93,6 +97,8 @@ export interface Account {
   paymentDueDay?: number | null;
   currency: string;
   setAside?: boolean;
+  rewardUnit?: RewardUnit | null;
+  pointValue?: string | number | null;
   defaultExpense?: boolean;
   defaultIncome?: boolean;
   defaultTransferSource?: boolean;
@@ -242,7 +248,7 @@ export interface CashInventory {
 }
 
 // Interfaces de snapshots (balance histórico)
-export type SnapshotType = 'GLOBAL' | 'ACCOUNT' | 'CREDIT_CARD' | 'CASH' | 'DEBTOR' | 'INVESTMENT';
+export type SnapshotType = 'GLOBAL' | 'ACCOUNT' | 'CREDIT_CARD' | 'CASH' | 'DEBTOR' | 'INVESTMENT' | 'REWARDS';
 export type SnapshotFrequency = 'FIFTEEN_DAYS' | 'MONTHLY';
 
 export interface BalanceSnapshot {

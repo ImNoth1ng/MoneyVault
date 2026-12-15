@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -21,8 +22,8 @@ public class AccountRequest {
 
     @NotBlank(message = "El tipo de cuenta es obligatorio")
     @Schema(description = "Tipo de cuenta", example = "DEBIT", allowableValues = {"DEBIT", "CREDIT", "VALES", "CASH", "INVESTMENT"})
-    @Pattern(regexp = "DEBIT|CREDIT|VALES|CASH|INVESTMENT", message = "El tipo debe ser DEBIT, CREDIT, VALES, CASH o INVESTMENT")
-    private String type; // DEBIT, CREDIT, VALES, CASH, INVESTMENT
+    @Pattern(regexp = "DEBIT|CREDIT|VALES|CASH|INVESTMENT|REWARDS", message = "El tipo debe ser DEBIT, CREDIT, VALES, CASH, INVESTMENT o REWARDS")
+    private String type; // DEBIT, CREDIT, VALES, CASH, INVESTMENT, REWARDS
 
     @NotNull(message = "El saldo actual es obligatorio")
     @Schema(description = "Saldo inicial o actual de la cuenta", example = "5000.00")
@@ -45,6 +46,12 @@ public class AccountRequest {
 
     @Schema(description = "Indica si el saldo está apartado y no se suma al dinero disponible del Dashboard")
     private Boolean setAside;
+
+    @Pattern(regexp = "MONEY|POINTS", message = "La unidad de recompensas debe ser MONEY o POINTS")
+    private String rewardUnit;
+
+    @PositiveOrZero(message = "El valor por punto no puede ser negativo")
+    private BigDecimal pointValue;
 
     @Schema(description = "Cantidad de billetes de $1000 MXN", example = "5")
     private Integer b1000Count;

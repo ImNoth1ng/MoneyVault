@@ -1,5 +1,5 @@
-import { Wallet, CreditCard, TrendingUp, DollarSign, Ticket } from 'lucide-react';
-import { AccountType } from '../types';
+import { Wallet, CreditCard, TrendingUp, DollarSign, Ticket, Gift } from 'lucide-react';
+import { Account, AccountType } from '../types';
 import dayjs from 'dayjs';
 
 export const formatCurrency = (value: number | string, currency: string = 'MXN'): string => {
@@ -52,6 +52,8 @@ export const getAccountTypeIcon = (type: string | AccountType) => {
       return <DollarSign className={iconClass} />;
     case AccountType.VALES:
       return <Ticket className={iconClass} />;
+    case AccountType.REWARDS:
+      return <Gift className={iconClass} />;
     default:
       return <Wallet className={iconClass} />;
   }
@@ -64,9 +66,33 @@ export const getAccountTypeLabel = (type: string | AccountType): string => {
     VALES: 'Vales',
     INVESTMENT: 'Inversión',
     CASH: 'Efectivo',
+    REWARDS: 'Recompensas / Puntos',
   };
 
   return labels[type] || type;
+};
+
+export const isPointsAccount = (account: Pick<Account, 'type' | 'rewardUnit'>) =>
+  account.type === AccountType.REWARDS && account.rewardUnit !== 'MONEY';
+
+export const formatPoints = (value: number | string): string => {
+  const n = typeof value === 'string' ? parseFloat(value) : value || 0;
+  return `${new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(n || 0)} pts`;
+};
+
+/** Saldo de una cuenta en su unidad: puntos para recompensas en puntos, moneda en cualquier otro caso. */
+export const formatAccountBalance = (account: Pick<Account, 'type' | 'rewardUnit' | 'currency' | 'currentBalance'>): string =>
+  isPointsAccount(account)
+    ? formatPoints(account.currentBalance)
+    : formatCurrency(account.currentBalance, account.currency || 'MXN');
+
+/** Valor estimado en dinero de una cuenta de recompensas (null si no se puede estimar). */
+export const estimateRewardsValue = (account: Pick<Account, 'type' | 'rewardUnit' | 'currentBalance' | 'pointValue'>): number | null => {
+  if (account.type !== AccountType.REWARDS) return null;
+  const balance = parseFloat(String(account.currentBalance || 0)) || 0;
+  if (account.rewardUnit === 'MONEY') return balance;
+  const pv = parseFloat(String(account.pointValue ?? ''));
+  return Number.isFinite(pv) && pv > 0 ? balance * pv : null;
 };
 
 export const abbreviateNumber = (value: number): string => {

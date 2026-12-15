@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.2.0",
-  "versionName": "Golden Pear",
+  "version": "0.3.0",
+  "versionName": "Amber Plum",
   "type": "module",
   "scripts": {
     "dev": "vite",

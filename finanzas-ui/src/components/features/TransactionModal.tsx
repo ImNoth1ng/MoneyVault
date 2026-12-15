@@ -31,7 +31,7 @@ import {
   useRecurringTransactions,
   useCreateRecurringTransaction,
 } from '../../hooks/useTransactions';
-import { formatCurrency } from '../../utils/formatters';
+import { formatAccountBalance, formatCurrency } from '../../utils/formatters';
 import { Transaction, RecurringTransaction } from '../../types';
 
 interface TransactionModalProps {
@@ -132,6 +132,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     (a) => a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD'
   );
   const investmentAccounts = activeAccounts.filter((a) => a.type === 'INVESTMENT');
+  // Las recompensas no son dinero: solo se acumulan (ingreso) o canjean (gasto), nunca se transfieren
+  const transferableAccounts = activeAccounts.filter((a) => a.type !== 'REWARDS');
   const otherAccounts = activeAccounts.filter(
     (a) =>
       a.type !== 'DEBIT' &&
@@ -959,7 +961,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   <optgroup label="Otras Cuentas">
                     {otherAccounts.map((a) => (
                       <option key={a.id} value={String(a.id)}>
-                        {a.name} ({a.type}) — Saldo: {formatCurrency(Number(a.currentBalance) || 0)}
+                        {a.name} ({a.type}) — Saldo: {formatAccountBalance(a)}
                       </option>
                     ))}
                   </optgroup>
@@ -1183,10 +1185,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   >
                     <option value="">-- Cuenta origen --</option>
                     {(transferSubMode === 'CREDIT_PAYMENT'
-                      ? activeAccounts.filter(
+                      ? transferableAccounts.filter(
                           (a) => a.type !== 'CREDIT' && String(a.type) !== 'CREDIT_CARD'
                         )
-                      : activeAccounts
+                      : transferableAccounts
                     ).map((a) => (
                       <option key={a.id} value={String(a.id)}>
                         {a.name} —{' '}
@@ -1230,7 +1232,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     </option>
                     {(transferSubMode === 'CREDIT_PAYMENT'
                       ? creditAccounts
-                      : activeAccounts.filter((a) => String(a.id) !== String(selectedAccountId))
+                      : transferableAccounts.filter((a) => String(a.id) !== String(selectedAccountId))
                     ).map((a) => {
                       const isCred = a.type === 'CREDIT' || String(a.type) === 'CREDIT_CARD';
                       const debt = Number(a.currentBalance) || 0;

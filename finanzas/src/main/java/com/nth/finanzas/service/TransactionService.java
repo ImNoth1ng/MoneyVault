@@ -89,6 +89,7 @@ public class TransactionService {
 
             destinationAccount = accountRepository.findByIdAndUserId(request.getDestinationAccountId(), userId)
                     .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+            validateRewardsTransfer(account, destinationAccount);
 
             // Restar de cuenta origen
             if (account.getType() == Account.AccountType.CREDIT) {
@@ -240,6 +241,7 @@ public class TransactionService {
         if (newType == TransactionType.TRANSFER) {
             newDestinationAccount = accountRepository.findByIdAndUserId(request.getDestinationAccountId(), userId)
                     .orElseThrow(() -> new RuntimeException("Cuenta de destino no encontrada o no pertenece al usuario"));
+            validateRewardsTransfer(newAccount, newDestinationAccount);
         }
 
         BigDecimal newAmount = request.getAmount();
@@ -397,6 +399,18 @@ public class TransactionService {
         }
 
         transactionRepository.delete(transaction);
+    }
+
+    /**
+     * Los puntos/recompensas no son liquidez: no se pueden transferir hacia o desde otras cuentas.
+     * Se acumulan con INCOME y se canjean con EXPENSE.
+     */
+    private void validateRewardsTransfer(Account source, Account destination) {
+        boolean sourceRewards = source != null && source.getType() == Account.AccountType.REWARDS;
+        boolean destRewards = destination != null && destination.getType() == Account.AccountType.REWARDS;
+        if (sourceRewards || destRewards) {
+            throw new IllegalArgumentException("Las tarjetas de recompensas no admiten transferencias: registra un ingreso (acumular) o un gasto (canjear).");
+        }
     }
 
     /**

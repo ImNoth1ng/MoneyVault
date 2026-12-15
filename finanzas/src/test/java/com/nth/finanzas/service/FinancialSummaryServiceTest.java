@@ -28,7 +28,8 @@ class FinancialSummaryServiceTest {
                 account(Account.AccountType.DEBIT, "300", true),      // apartado: no cuenta
                 account(Account.AccountType.CREDIT, "400", false),
                 account(Account.AccountType.INVESTMENT, "9999", false), // no es liquidez
-                account(Account.AccountType.VALES, "250", false));      // no es liquidez
+                account(Account.AccountType.VALES, "250", false),       // no es liquidez
+                account(Account.AccountType.REWARDS, "5000", false));   // puntos/recompensas: no es liquidez
 
         List<DebtTicket> tickets = List.of(ticket("200", false), ticket("700", true));
 

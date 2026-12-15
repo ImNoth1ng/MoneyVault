@@ -35,10 +35,17 @@ public class DatabaseFixer implements CommandLineRunner {
         }
 
         try {
-            jdbcTemplate.execute("ALTER TABLE accounts MODIFY COLUMN type ENUM('DEBIT','CREDIT','VALES','CASH','INVESTMENT') NOT NULL");
-            System.out.println("DB FIX: Added 'VALES' to accounts.type.");
+            jdbcTemplate.execute("ALTER TABLE accounts MODIFY COLUMN type ENUM('DEBIT','CREDIT','VALES','CASH','INVESTMENT','REWARDS') NOT NULL");
+            System.out.println("DB FIX: accounts.type includes VALES and REWARDS.");
         } catch (Exception e) {
             System.out.println("DB FIX INFO: could not update accounts.type - " + e.getMessage());
+        }
+
+        try {
+            jdbcTemplate.execute("ALTER TABLE balance_snapshots MODIFY COLUMN snapshot_type ENUM('GLOBAL','ACCOUNT','CREDIT_CARD','CASH','DEBTOR','INVESTMENT','REWARDS') NULL");
+            System.out.println("DB FIX: balance_snapshots.snapshot_type includes REWARDS.");
+        } catch (Exception e) {
+            System.out.println("DB FIX INFO: could not update balance_snapshots.snapshot_type - " + e.getMessage());
         }
 
         try {

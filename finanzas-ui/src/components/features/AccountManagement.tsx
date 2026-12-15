@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock, Gift } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount, useCreateSnapshot, useSetDefaultAccount } from '../../hooks/useAccounts';
 import { Account, AccountDefaultType, AccountType } from '../../types';
-import { formatCurrency, getAccountTypeIcon, getCreditCardDueInfo } from '../../utils/formatters';
+import { estimateRewardsValue, formatAccountBalance, formatCurrency, getAccountTypeIcon, getCreditCardDueInfo, isPointsAccount } from '../../utils/formatters';
 import { AccountModal } from './AccountModal';
 import { CashBreakdownModal } from './CashBreakdownModal';
 import { TransactionModal } from './TransactionModal';
@@ -20,7 +20,7 @@ export const AccountManagement = () => {
   const snapshotMutation = useCreateSnapshot();
   const setDefaultMutation = useSetDefaultAccount();
 
-  const [activeTab, setActiveTab] = useState<'DEBIT' | 'CREDIT' | 'CASH' | 'INVESTMENT'>('DEBIT');
+  const [activeTab, setActiveTab] = useState<'DEBIT' | 'CREDIT' | 'CASH' | 'INVESTMENT' | 'REWARDS'>('DEBIT');
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
@@ -31,7 +31,7 @@ export const AccountManagement = () => {
   useEffect(() => {
     if (typeParam) {
       const upper = typeParam.toUpperCase();
-      if (upper === 'CREDIT' || upper === 'DEBIT' || upper === 'CASH' || upper === 'INVESTMENT') {
+      if (upper === 'CREDIT' || upper === 'DEBIT' || upper === 'CASH' || upper === 'INVESTMENT' || upper === 'REWARDS') {
         setActiveTab(upper as any);
       }
     }
@@ -199,6 +199,8 @@ export const AccountManagement = () => {
         return 'Cuentas de Efectivo';
       case 'INVESTMENT':
         return 'Inversiones';
+      case 'REWARDS':
+        return 'Tarjetas de Recompensas';
       default:
         return 'Cuentas de Débito y Vales';
     }
@@ -227,7 +229,7 @@ export const AccountManagement = () => {
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
             <span className="p-2 bg-emerald-500/15 border border-emerald-500/30 rounded-xl text-emerald-400">
-              {activeTab === 'CREDIT' ? <CreditCard className="w-6 h-6" /> : activeTab === 'CASH' ? <Banknote className="w-6 h-6" /> : activeTab === 'INVESTMENT' ? <TrendingUp className="w-6 h-6" /> : <Wallet className="w-6 h-6" />}
+              {activeTab === 'CREDIT' ? <CreditCard className="w-6 h-6" /> : activeTab === 'CASH' ? <Banknote className="w-6 h-6" /> : activeTab === 'INVESTMENT' ? <TrendingUp className="w-6 h-6" /> : activeTab === 'REWARDS' ? <Gift className="w-6 h-6" /> : <Wallet className="w-6 h-6" />}
             </span>
             <span>{getCategoryTitle()}</span>
           </h1>
@@ -242,6 +244,17 @@ export const AccountManagement = () => {
           <span>Nueva Cuenta</span>
         </button>
       </div>
+
+      {activeTab === 'REWARDS' && (
+        <div className="glass-card border border-amber-500/30 rounded-2xl p-4 flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+            <Gift className="w-5 h-5" />
+          </div>
+          <p className="text-[11px] text-slate-300 font-medium leading-relaxed">
+            Las recompensas no son liquidez: su saldo no se suma al Dinero Libre. Registra un <strong className="text-emerald-400">ingreso</strong> para acumular y un <strong className="text-rose-400">gasto</strong> para canjear; no admiten transferencias.
+          </p>
+        </div>
+      )}
 
       {activeTab === 'INVESTMENT' && (
         <div className="glass-card border border-emerald-500/30 bg-emerald-950/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
@@ -353,6 +366,8 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
   const availableCredit = Math.max(0, creditLimit - usedCredit);
   const percentageUsed = creditLimit > 0 ? (usedCredit / creditLimit) * 100 : 0;
   const isCash = account.type === 'CASH';
+  const isRewards = account.type === 'REWARDS';
+  const rewardsValue = isRewards ? estimateRewardsValue(account) : null;
   const dueInfo = isCredit ? getCreditCardDueInfo(account.paymentDueDay, usedCredit) : null;
 
   return (
@@ -367,8 +382,13 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
               <h3 className="font-extrabold text-white text-base tracking-tight">{account.name}</h3>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-[10px] font-bold tracking-wider uppercase text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full inline-block">
-                  {account.currency || 'MXN'}
+                  {isRewards && isPointsAccount(account) ? 'Puntos' : account.currency || 'MXN'}
                 </span>
+                {isRewards && (
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                    No líquido
+                  </span>
+                )}
                 {account.setAside && (
                   <span className="text-[10px] font-bold tracking-wider uppercase text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
                     Apartado
@@ -443,11 +463,16 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
           <div className="flex items-end justify-between gap-2">
             <div>
               <p className="text-[11px] text-slate-400 uppercase font-bold tracking-wider">
-                {isCredit ? 'Deuda Actual' : 'Saldo Actual'}
+                {isCredit ? 'Deuda Actual' : isRewards && isPointsAccount(account) ? 'Puntos Acumulados' : 'Saldo Actual'}
               </p>
-              <p className={`text-2xl font-black font-mono tracking-tight ${isCredit && balance > 0 ? 'text-rose-400' : 'text-white'}`}>
-                {formatCurrency(balance)}
+              <p className={`text-2xl font-black font-mono tracking-tight ${isCredit && balance > 0 ? 'text-rose-400' : isRewards ? 'text-amber-300' : 'text-white'}`}>
+                {isRewards ? formatAccountBalance(account) : formatCurrency(balance)}
               </p>
+              {isRewards && isPointsAccount(account) && (
+                <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                  {rewardsValue !== null ? `Valor estimado: ${formatCurrency(rewardsValue)}` : 'Sin valor por punto definido'}
+                </p>
+              )}
             </div>
 
             {isCredit && creditLimit > 0 && (

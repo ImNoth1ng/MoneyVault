@@ -233,6 +233,7 @@ public class BalanceSnapshotService {
             case CREDIT -> BalanceSnapshot.SnapshotType.CREDIT_CARD;
             case CASH -> BalanceSnapshot.SnapshotType.CASH;
             case INVESTMENT -> BalanceSnapshot.SnapshotType.INVESTMENT;
+            case REWARDS -> BalanceSnapshot.SnapshotType.REWARDS;
             default -> BalanceSnapshot.SnapshotType.ACCOUNT;
         };
     }

@@ -15,6 +15,7 @@ import {
   X,
   Bot,
   Archive,
+  Gift,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -35,7 +36,7 @@ import {
   useDeleteSnapshot,
 } from '../hooks/useAccounts';
 import { useDebtTickets } from '../hooks/useDebts';
-import { formatCurrency } from '../utils/formatters';
+import { formatAccountBalance, formatCurrency, formatPoints, isPointsAccount } from '../utils/formatters';
 import { computeFinancialSummary, getGlobalSnapshots, isCreditAccount, toNumber } from '../utils/financeCalc';
 import { Account, BalanceSnapshot, SnapshotFrequency, SnapshotType } from '../types';
 
@@ -48,6 +49,7 @@ const SNAPSHOT_TYPES: { id: SnapshotType; label: string; icon: ReactNode; badge:
   { id: 'CASH', label: 'Efectivo', icon: <Banknote className="w-3.5 h-3.5" />, badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
   { id: 'DEBTOR', label: 'Deudores', icon: <Users className="w-3.5 h-3.5" />, badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
   { id: 'INVESTMENT', label: 'Inversión', icon: <TrendingUp className="w-3.5 h-3.5" />, badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
+  { id: 'REWARDS', label: 'Recompensas', icon: <Gift className="w-3.5 h-3.5" />, badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
 ];
 
 const typeMeta = (type?: string) => SNAPSHOT_TYPES.find((t) => t.id === type) ?? SNAPSHOT_TYPES[1];
@@ -61,6 +63,8 @@ const accountMatchesType = (account: Account, type: SnapshotType) => {
       return account.type === 'CASH';
     case 'INVESTMENT':
       return account.type === 'INVESTMENT';
+    case 'REWARDS':
+      return account.type === 'REWARDS';
     case 'ACCOUNT':
       return account.type === 'DEBIT' || account.type === 'VALES';
     default:
@@ -112,6 +116,16 @@ export const SnapshotsPage = () => {
     return <LoadingSpinner text="Cargando Histórico de Snapshots..." />;
   }
 
+  /** Los snapshots de tarjetas de recompensas en puntos se muestran en puntos, no en dinero. */
+  const formatSnapshotAmount = (snap: BalanceSnapshot) => {
+    const amount = toNumber(snap.snapshotAmount);
+    if (snap.snapshotType === 'REWARDS') {
+      const acc = accounts.find((a) => String(a.id) === String(snap.accountId));
+      if (!acc || isPointsAccount(acc)) return formatPoints(amount);
+    }
+    return formatCurrency(amount);
+  };
+
   const sortedSnapshots = [...(snapshots as BalanceSnapshot[])].sort(
     (a, b) => new Date(b.snapshotDate).getTime() - new Date(a.snapshotDate).getTime()
   );
@@ -121,10 +135,10 @@ export const SnapshotsPage = () => {
   const eligibleAccounts = isAccountType ? accounts.filter((a) => accountMatchesType(a, snapshotType)) : [];
 
   const previewAmount = (() => {
-    if (snapshotType === 'GLOBAL') return summary.freeMoney;
-    if (snapshotType === 'DEBTOR') return summary.pendingReceivable;
+    if (snapshotType === 'GLOBAL') return formatCurrency(summary.freeMoney);
+    if (snapshotType === 'DEBTOR') return formatCurrency(summary.pendingReceivable);
     const acc = eligibleAccounts.find((a) => String(a.id) === String(selectedAccountId));
-    return acc ? toNumber(acc.currentBalance) : null;
+    return acc ? formatAccountBalance(acc) : null;
   })();
 
   const handleChangeType = (type: SnapshotType) => {
@@ -352,10 +366,14 @@ export const SnapshotsPage = () => {
                       </td>
                       <td
                         className={`py-3.5 px-4 text-right font-mono font-bold text-sm ${
-                          snap.snapshotType === 'CREDIT_CARD' || amount < 0 ? 'text-rose-400' : 'text-emerald-400'
+                          snap.snapshotType === 'CREDIT_CARD' || amount < 0
+                            ? 'text-rose-400'
+                            : snap.snapshotType === 'REWARDS'
+                            ? 'text-amber-300'
+                            : 'text-emerald-400'
                         }`}
                       >
-                        {formatCurrency(amount)}
+                        {formatSnapshotAmount(snap)}
                       </td>
                       <td className="py-3.5 px-2 text-right">
                         <button
@@ -438,7 +456,7 @@ export const SnapshotsPage = () => {
                     >
                       {eligibleAccounts.map((a) => (
                         <option key={a.id} value={a.id} className="bg-[#0f172a] text-white">
-                          {a.name} - Saldo: {formatCurrency(toNumber(a.currentBalance), a.currency)}
+                          {a.name} - Saldo: {formatAccountBalance(a)}
                         </option>
                       ))}
                     </select>
@@ -461,7 +479,7 @@ export const SnapshotsPage = () => {
               {previewAmount !== null && (
                 <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Monto a capturar</span>
-                  <span className="font-mono font-black text-emerald-400">{formatCurrency(previewAmount)}</span>
+                  <span className="font-mono font-black text-emerald-400">{previewAmount}</span>
                 </div>
               )}
 

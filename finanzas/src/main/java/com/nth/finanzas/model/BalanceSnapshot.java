@@ -58,6 +58,6 @@ public class BalanceSnapshot {
     }
 
     public enum SnapshotType {
-        GLOBAL, ACCOUNT, CREDIT_CARD, CASH, DEBTOR, INVESTMENT
+        GLOBAL, ACCOUNT, CREDIT_CARD, CASH, DEBTOR, INVESTMENT, REWARDS
     }
 }

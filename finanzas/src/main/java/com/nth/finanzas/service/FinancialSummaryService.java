@@ -50,7 +50,7 @@ public class FinancialSummaryService {
                     }
                 }
                 case CREDIT -> creditDebt = creditDebt.add(bal);
-                default -> { /* VALES, INVESTMENT: no forman parte del dinero libre */ }
+                default -> { /* VALES, INVESTMENT, REWARDS: no son liquidez, no forman parte del dinero libre */ }
             }
         }
 

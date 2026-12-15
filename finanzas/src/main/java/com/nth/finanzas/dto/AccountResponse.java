@@ -31,6 +31,8 @@ public class AccountResponse {
     private String currency;
     @Schema(description = "Indica si el saldo está apartado y no se suma al dinero disponible")
     private Boolean setAside;
+    private String rewardUnit;
+    private BigDecimal pointValue;
     @Schema(description = "Cuenta predeterminada para gastos")
     private Boolean defaultExpense;
     @Schema(description = "Cuenta predeterminada para ingresos")

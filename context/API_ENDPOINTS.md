@@ -63,6 +63,15 @@ Usuario registrado con éxito
 }
 ```
 
+**Tarjeta de recompensas (`type: "REWARDS"`):**
+```json
+{ "name": "Puntos Banco X", "type": "REWARDS", "currentBalance": 12500, "currency": "MXN",
+  "rewardUnit": "POINTS", "pointValue": 0.10 }
+```
+- `rewardUnit`: `MONEY` (monedero, saldo en dinero) o `POINTS` (saldo en puntos). Lo elige el usuario.
+- `pointValue`: opcional, solo para `POINTS`; valor de referencia por punto.
+- Nunca cuenta como liquidez ni en el dinero libre. Solo admite INCOME (acumular) y EXPENSE (canjear); las transferencias se rechazan con 400.
+
 ### 4. Listar mis Cuentas
 **GET** `/api/v1/accounts`  
 **Headers:** `Authorization: Bearer {token}`

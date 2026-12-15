@@ -2,11 +2,11 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, DollarSign, Settings2, Wallet } from 'lucide-react';
+import { X, DollarSign, Settings2, Wallet, Gift, Coins } from 'lucide-react';
 import { Card } from '../common/Card';
 import { Input, Select } from '../common/FormInputs';
 import { Button } from '../common/Button';
-import { Account, AccountType } from '../../types';
+import { Account, AccountType, RewardUnit } from '../../types';
 import { getAccountTypeLabel } from '../../utils/formatters';
 
 const accountSchema = z.object({
@@ -24,6 +24,11 @@ const accountSchema = z.object({
   ),
   currency: z.string().min(3, 'La moneda es requerida').default('MXN'),
   setAside: z.boolean().default(false),
+  rewardUnit: z.enum(['MONEY', 'POINTS']).optional(),
+  pointValue: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val)),
+    z.number().min(0, 'El valor por punto no puede ser negativo').optional()
+  ),
 });
 
 export type AccountFormData = {
@@ -35,6 +40,8 @@ export type AccountFormData = {
   cutOffDay?: number;
   currency: string;
   setAside: boolean;
+  rewardUnit?: RewardUnit;
+  pointValue?: number;
 };
 
 interface AccountModalProps {
@@ -71,10 +78,15 @@ export const AccountModal = ({
       cutOffDay: undefined,
       currency: 'MXN',
       setAside: false,
+      rewardUnit: 'POINTS',
+      pointValue: undefined,
     },
   });
 
   const selectedType = watch('type');
+  const selectedRewardUnit = watch('rewardUnit');
+  const isRewardsType = selectedType === AccountType.REWARDS || (!!account && account.type === AccountType.REWARDS && mode === 'edit_balance');
+  const isPointsUnit = isRewardsType && (selectedRewardUnit ?? account?.rewardUnit ?? 'POINTS') === 'POINTS';
   const isCreditType = selectedType === AccountType.CREDIT || String(selectedType) === 'CREDIT_CARD' || (account && (account.type === 'CREDIT' || String(account.type) === 'CREDIT_CARD'));
 
   useEffect(() => {
@@ -88,6 +100,8 @@ export const AccountModal = ({
         cutOffDay: account.cutOffDay ? Number(account.cutOffDay) : undefined,
         currency: account.currency || 'MXN',
         setAside: account.setAside === true,
+        rewardUnit: (account.rewardUnit as RewardUnit) || 'POINTS',
+        pointValue: account.pointValue ? Number(account.pointValue) : undefined,
       });
     }
   }, [account, mode, reset]);
@@ -129,7 +143,15 @@ export const AccountModal = ({
             ) : (
               <>
                 <Wallet className="w-5 h-5 text-emerald-400" />
-                <span>{isCreditType ? 'Nueva Tarjeta de Crédito' : isValesType ? 'Nuevos Vales' : 'Nueva Cuenta Bancaria'}</span>
+                <span>
+                  {isCreditType
+                    ? 'Nueva Tarjeta de Crédito'
+                    : isRewardsType
+                    ? 'Nueva Tarjeta de Recompensas'
+                    : isValesType
+                    ? 'Nuevos Vales'
+                    : 'Nueva Cuenta Bancaria'}
+                </span>
               </>
             )}
           </h2>
@@ -174,9 +196,54 @@ export const AccountModal = ({
             </>
           )}
 
+          {isRewardsType && (isCreateMode || isFullMode) && (
+            <div className="p-3.5 bg-slate-900/80 border border-amber-500/30 rounded-xl space-y-3">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Gift className="w-3.5 h-3.5" />
+                <span>¿Cómo maneja el saldo esta tarjeta?</span>
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  ['MONEY', 'Dinero', 'Monedero electrónico', <DollarSign key="m" className="w-4 h-4" />],
+                  ['POINTS', 'Puntos', 'Puntos acumulables', <Coins key="p" className="w-4 h-4" />],
+                ] as const).map(([unit, label, hint, icon]) => (
+                  <label
+                    key={unit}
+                    className={`cursor-pointer px-3 py-2.5 rounded-xl border text-xs font-bold flex flex-col gap-0.5 transition ${
+                      (selectedRewardUnit ?? 'POINTS') === unit
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <input type="radio" value={unit} className="hidden" {...register('rewardUnit')} />
+                    <span className="flex items-center gap-1.5">{icon}{label}</span>
+                    <span className="text-[10px] font-medium opacity-80">{hint}</span>
+                  </label>
+                ))}
+              </div>
+              {isPointsUnit && (
+                <Input
+                  label="Valor por punto (opcional)"
+                  type="number"
+                  placeholder="Ej: 0.10"
+                  step="0.0001"
+                  error={errors.pointValue?.message}
+                  {...register('pointValue')}
+                />
+              )}
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Las recompensas no son liquidez: su saldo nunca se suma al Dinero Libre del Dashboard.
+              </p>
+            </div>
+          )}
+
           <Input
             label={
-              isCreditType
+              isRewardsType
+                ? isPointsUnit
+                  ? isBalanceMode ? 'Nuevos Puntos Acumulados *' : 'Puntos Acumulados *'
+                  : isBalanceMode ? 'Nuevo Saldo en Monedero *' : 'Saldo en Monedero *'
+                : isCreditType
                 ? isBalanceMode
                   ? "Nueva Deuda / Saldo Utilizado *"
                   : "Deuda Actual / Saldo Utilizado *"
@@ -186,12 +253,12 @@ export const AccountModal = ({
             }
             type="number"
             placeholder="0.00"
-            step="0.01"
+            step={isPointsUnit ? '1' : '0.01'}
             error={errors.currentBalance?.message}
             {...register('currentBalance')}
           />
 
-          {(isCreditType || isFullMode) && (
+          {(isCreditType || (isFullMode && !isRewardsType)) && (
             <Input
               label={isCreditType ? "Límite de Crédito *" : "Límite de Crédito (Opcional)"}
               type="number"
@@ -249,6 +316,8 @@ export const AccountModal = ({
                 {...register('currency')}
               />
 
+              {!isRewardsType && (
+              <>
               <div className="flex items-center gap-3 p-3 bg-slate-900 border border-slate-800 rounded-xl">
                 <input
                   type="checkbox"
@@ -263,6 +332,8 @@ export const AccountModal = ({
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 Su saldo se conserva y puedes usarlo en movimientos, pero no se incluirá en el dinero disponible del Dashboard.
               </p>
+              </>
+              )}
             </>
           )}
 
