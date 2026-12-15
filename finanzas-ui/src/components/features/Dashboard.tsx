@@ -10,6 +10,8 @@ import { estimateRewardsValue, formatCurrency, formatDate, formatPoints, getCred
 import { computeFinancialSummary, getGlobalSnapshots } from '../../utils/financeCalc';
 import { Link } from 'react-router-dom';
 import { TransactionModal } from './TransactionModal';
+import { InstallmentDueSummary, InstallmentPlansPanel } from './InstallmentPlansPanel';
+import { Account } from '../../types';
 
 export const Dashboard = () => {
   const { data: accounts = [], isLoading: accountsLoading, error: accountsError } = useAccounts();
@@ -25,6 +27,7 @@ export const Dashboard = () => {
   const [snapshotFeedback, setSnapshotFeedback] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [payingCreditCardId, setPayingCreditCardId] = useState<string | number | null>(null);
+  const [plansAccount, setPlansAccount] = useState<Account | null>(null);
 
   if (accountsLoading || debtorsLoading || ticketsLoading || snapshotsLoading) {
     return <LoadingSpinner text="Cargando Inteligencia Financiera..." />;
@@ -569,6 +572,8 @@ export const Dashboard = () => {
                           </div>
                         </div>
                       )}
+
+                      <InstallmentDueSummary account={card} onOpen={() => setPlansAccount(card)} />
                     </div>
 
                     <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
@@ -598,6 +603,8 @@ export const Dashboard = () => {
           </div>
         )}
       </Card>
+
+      <InstallmentPlansPanel account={plansAccount} onClose={() => setPlansAccount(null)} />
 
       {/* Tablas Principales */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

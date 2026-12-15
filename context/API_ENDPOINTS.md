@@ -314,6 +314,35 @@ Suma el abono a la cuenta, crea un movimiento INCOME (categoría "Abono de Ticke
 
 ---
 
+## Compras a Meses (MSI / con intereses)
+
+### Registrar compra a meses
+**POST** `/api/v1/installment-plans`
+```json
+{ "creditAccountId": 3, "description": "Laptop", "principal": 12000, "months": 12,
+  "interestRate": 0, "category": "Tecnología", "purchaseDate": "2026-12-15T12:00:00" }
+```
+- `interestRate`: tasa anual en %; `0` o vacío = meses sin intereses. Con intereses se usa amortización francesa (tasa mensual = anual / 12).
+- Registra un gasto por el monto completo en la tarjeta (la deuda sube completa) y el plan de mensualidades.
+- La mensualidad k cae en el k-ésimo corte posterior a la compra (`cutOffDay` de la tarjeta; una compra hecha el día del corte entra al siguiente; sin día de corte se usa el día 1).
+
+### Listar / detalle
+**GET** `/api/v1/installment-plans?accountId={id}` · **GET** `/api/v1/installment-plans/{id}`  
+Incluye `monthlyPayment`, `totalAmount`, `totalInterest`, `installmentsBilled`, `remainingAmount`, `nextCutOffDate` y `schedule[]`.
+
+### Mensualidades de un mes
+**GET** `/api/v1/installment-plans/credit-cards/{accountId}/monthly-due?month=2026-12`
+
+### Liquidar anticipadamente / reactivar
+**POST** `/api/v1/installment-plans/{id}/settle` · **POST** `/api/v1/installment-plans/{id}/reactivate` (no modifican saldos)
+
+### Eliminar plan
+**DELETE** `/api/v1/installment-plans/{id}?removePurchase=true` (con `true` también elimina el gasto y revierte la deuda)
+
+Editar el gasto ligado recalcula el plan; eliminarlo elimina el plan.
+
+---
+
 ## Movimientos Recurrentes (Plantillas de Acceso Rápido)
 
 ### 27. Crear Movimiento Recurrente

@@ -49,6 +49,10 @@ public class Transaction {
     @Column(name = "debt_ticket_id")
     private Long debtTicketId;
 
+    // Compra a meses ligada a este gasto en tarjeta de crédito
+    @Column(name = "installment_plan_id")
+    private Long installmentPlanId;
+
     @Column(name = "transaction_date", nullable = false)
     private LocalDateTime transactionDate;
 

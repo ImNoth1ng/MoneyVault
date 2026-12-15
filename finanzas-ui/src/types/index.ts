@@ -133,6 +133,8 @@ export interface Transaction {
   category?: string;
   senderOrRecipient?: string;
   debtTicketId?: string | number | null;
+  installmentPlanId?: string | number | null;
+  installmentMonths?: number | null;
   debtTicketDescription?: string | null;
   debtTicketDebtorName?: string | null;
   transactionDate?: string;
@@ -437,4 +439,46 @@ export interface PortfolioSummary {
   lastUpdated: string;
   brokers: BrokerSummary[];
   allocation: AssetAllocation[];
+}
+
+// Compras a meses (MSI / con intereses) en tarjetas de crédito
+export interface InstallmentScheduleItem {
+  number: number;
+  cutOffDate: string; // YYYY-MM-DD
+  amount: string | number;
+  billed: boolean;
+}
+
+export interface InstallmentPlan {
+  id: string | number;
+  creditAccountId: string | number;
+  creditAccountName: string;
+  description: string;
+  principal: string | number;
+  months: number;
+  interestRate: string | number;
+  interestFree: boolean;
+  monthlyPayment: string | number;
+  totalAmount: string | number;
+  totalInterest: string | number;
+  purchaseDate: string;
+  transactionId?: string | number | null;
+  active: boolean;
+  settledAt?: string | null;
+  installmentsBilled: number;
+  billedAmount: string | number;
+  remainingAmount: string | number;
+  nextCutOffDate?: string | null;
+  nextInstallmentAmount?: string | number | null;
+  schedule: InstallmentScheduleItem[];
+}
+
+export interface InstallmentPlanRequest {
+  creditAccountId: string | number;
+  description: string;
+  principal: number;
+  months: number;
+  interestRate?: number;
+  category?: string;
+  purchaseDate?: string;
 }

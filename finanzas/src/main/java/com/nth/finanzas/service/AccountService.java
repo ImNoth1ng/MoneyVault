@@ -7,6 +7,7 @@ import com.nth.finanzas.model.Account;
 import com.nth.finanzas.model.User;
 import com.nth.finanzas.repository.AccountRepository;
 import com.nth.finanzas.repository.DebtTicketPaymentRepository;
+import com.nth.finanzas.repository.InstallmentPlanRepository;
 import com.nth.finanzas.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class AccountService {
     private final UserRepository userRepository;
     private final BalanceSnapshotService balanceSnapshotService;
     private final DebtTicketPaymentRepository debtTicketPaymentRepository;
+    private final InstallmentPlanRepository installmentPlanRepository;
 
     public AccountResponse createAccount(Long userId, AccountRequest request) {
         User user = userRepository.findById(userId)
@@ -184,6 +186,7 @@ public class AccountService {
         balanceSnapshotService.detachSnapshotsFromAccount(account);
         // Los abonos de tickets conservan el nombre de la cuenta y se desvinculan
         debtTicketPaymentRepository.detachFromAccount(account.getId());
+        installmentPlanRepository.deleteByCreditAccountId(account.getId());
         account.getSnapshots().clear();
         accountRepository.delete(account);
     }

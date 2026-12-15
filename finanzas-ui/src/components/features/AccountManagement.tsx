@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock, Gift } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, AlertCircle, MoreVertical, DollarSign, Settings2, Banknote, CreditCard, Wallet, TrendingUp, Camera, ArrowRight, Clock, Gift, CalendarClock } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner } from '../common/Feedback';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount, useCreateSnapshot, useSetDefaultAccount } from '../../hooks/useAccounts';
 import { Account, AccountDefaultType, AccountType } from '../../types';
@@ -8,6 +8,7 @@ import { estimateRewardsValue, formatAccountBalance, formatCurrency, getAccountT
 import { AccountModal } from './AccountModal';
 import { CashBreakdownModal } from './CashBreakdownModal';
 import { TransactionModal } from './TransactionModal';
+import { InstallmentDueSummary, InstallmentPlansPanel } from './InstallmentPlansPanel';
 
 export const AccountManagement = () => {
   const [searchParams] = useSearchParams();
@@ -27,6 +28,7 @@ export const AccountManagement = () => {
   const [modalMode, setModalMode] = useState<'create' | 'edit_balance' | 'edit_full'>('create');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [payingCreditCardId, setPayingCreditCardId] = useState<string | number | null>(null);
+  const [plansAccount, setPlansAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     if (typeParam) {
@@ -300,12 +302,16 @@ export const AccountManagement = () => {
               onOpenCashBreakdown={handleOpenCashBreakdown}
               onSnapshot={handleCreateSnapshot}
               onPayCreditCard={(acc) => setPayingCreditCardId(acc.id)}
+              onOpenInstallments={setPlansAccount}
               onToggleDefault={handleToggleDefault}
               isSettingDefault={setDefaultMutation.isPending}
             />
           ))}
         </div>
       )}
+
+      {/* Compras a meses de una tarjeta */}
+      <InstallmentPlansPanel account={plansAccount} onClose={() => setPlansAccount(null)} />
 
       {/* Modal de Pagar Tarjeta de Crédito */}
       <TransactionModal
@@ -352,11 +358,12 @@ interface AccountCardProps {
   onOpenCashBreakdown: (account: Account) => void;
   onSnapshot: (account: Account) => void;
   onPayCreditCard: (account: Account) => void;
+  onOpenInstallments: (account: Account) => void;
   onToggleDefault: (account: Account, defaultType: AccountDefaultType) => void;
   isSettingDefault: boolean;
 }
 
-const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot, onPayCreditCard, onToggleDefault, isSettingDefault }: AccountCardProps) => {
+const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashBreakdown, onSnapshot, onPayCreditCard, onOpenInstallments, onToggleDefault, isSettingDefault }: AccountCardProps) => {
   const [showMenu, setShowMenu] = useState(false);
 
   const balance = parseFloat(String(account.currentBalance || 0));
@@ -434,6 +441,18 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
                   </button>
                 ))}
                 <div className="border-t border-slate-800 my-1" />
+                {isCredit && (
+                  <button
+                    onClick={() => {
+                      setShowMenu(false);
+                      onOpenInstallments(account);
+                    }}
+                    className="w-full text-left px-3 py-2 text-slate-200 hover:text-white hover:bg-slate-800 rounded-lg font-bold flex items-center gap-2 transition"
+                  >
+                    <CalendarClock className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Compras a meses</span>
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setShowMenu(false);
@@ -547,6 +566,8 @@ const AccountCard = ({ account, onEditBalance, onEditFull, onDelete, onOpenCashB
               </div>
             </div>
           )}
+
+          {isCredit && <InstallmentDueSummary account={account} onOpen={() => onOpenInstallments(account)} />}
         </div>
       </div>
 

@@ -12,6 +12,8 @@ import com.nth.finanzas.model.User;
 import com.nth.finanzas.repository.AccountRepository;
 import com.nth.finanzas.repository.DebtTicketRepository;
 import com.nth.finanzas.repository.DebtorRepository;
+import com.nth.finanzas.repository.InstallmentPlanRepository;
+import com.nth.finanzas.model.InstallmentPlan;
 import com.nth.finanzas.repository.TransactionRepository;
 import com.nth.finanzas.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ public class TransactionService {
     private final DebtTicketRepository debtTicketRepository;
     private final DebtorRepository debtorRepository;
     private final DebtTicketService debtTicketService;
+    private final InstallmentPlanRepository installmentPlanRepository;
 
     @Transactional
     public TransactionResponse createTransaction(Long userId, TransactionRequest request) {
@@ -333,6 +336,11 @@ public class TransactionService {
             syncExistingTicketItem(userId, previousTicketId, transaction, request, oldAmount);
         }
 
+        // Si el movimiento es la compra de un plan a meses, mantener el plan coherente
+        if (transaction.getInstallmentPlanId() != null) {
+            syncInstallmentPlan(transaction);
+        }
+
         // Si el movimiento es un abono de ticket a pagos, sincronizar el registro del abono
         if (oldType == TransactionType.INCOME && previousTicketId != null) {
             debtTicketService.onInstallmentTransactionUpdated(transaction);
@@ -404,12 +412,34 @@ public class TransactionService {
             }
         }
 
+        // Si era la compra de un plan a meses, el plan deja de tener sentido: se elimina
+        if (transaction.getInstallmentPlanId() != null) {
+            installmentPlanRepository.findById(transaction.getInstallmentPlanId())
+                    .ifPresent(installmentPlanRepository::delete);
+        }
+
         // Si era el ingreso de un abono, eliminar también el registro del abono para no dejar el ticket inconsistente
         if (type == TransactionType.INCOME && transaction.getDebtTicketId() != null) {
             debtTicketService.onInstallmentTransactionDeleted(transaction.getId());
         }
 
         transactionRepository.delete(transaction);
+    }
+
+    /** Recalcula el plan a meses cuando se edita su gasto; solo puede seguir siendo un gasto en tarjeta de crédito. */
+    private void syncInstallmentPlan(Transaction transaction) {
+        installmentPlanRepository.findById(transaction.getInstallmentPlanId()).ifPresent(plan -> {
+            if (transaction.getType() != TransactionType.EXPENSE
+                    || transaction.getAccount().getType() != Account.AccountType.CREDIT) {
+                throw new IllegalArgumentException("Este gasto es una compra a meses: debe seguir siendo un gasto en tarjeta de crédito. Elimina el plan si ya no aplica.");
+            }
+            plan.setCreditAccount(transaction.getAccount());
+            plan.setPrincipal(transaction.getAmount());
+            plan.setPurchaseDate(transaction.getTransactionDate());
+            plan.setMonthlyPayment(InstallmentPlanCalculator.monthlyPayment(transaction.getAmount(), plan.getMonths(), plan.getInterestRate()));
+            plan.setTotalAmount(InstallmentPlanCalculator.totalAmount(transaction.getAmount(), plan.getMonths(), plan.getInterestRate()));
+            installmentPlanRepository.save(plan);
+        });
     }
 
     /**
@@ -643,6 +673,10 @@ public class TransactionService {
                 .description(t.getDescription())
                 .senderOrRecipient(t.getSenderOrRecipient())
                 .debtTicketId(t.getDebtTicketId())
+                .installmentPlanId(t.getInstallmentPlanId())
+                .installmentMonths(t.getInstallmentPlanId() != null
+                        ? installmentPlanRepository.findById(t.getInstallmentPlanId()).map(InstallmentPlan::getMonths).orElse(null)
+                        : null)
                 .debtTicketDescription(ticketDesc)
                 .debtTicketDebtorName(ticketDebtorName)
                 .transactionDate(t.getTransactionDate())

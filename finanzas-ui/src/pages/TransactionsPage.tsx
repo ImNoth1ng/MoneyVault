@@ -22,8 +22,7 @@ import {
   Pencil,
   Zap,
   SlidersHorizontal,
-  CreditCard,
-} from 'lucide-react';
+  CreditCard, CalendarClock } from 'lucide-react';
 import {
   useTransactions,
   useCreateTransaction,
@@ -1003,6 +1002,12 @@ export const TransactionsPage = () => {
                             <User className="w-3 h-3 text-cyan-400" />
                             <span>{tx.senderOrRecipient}</span>
                           </p>
+                        )}
+                        {tx.installmentPlanId && (
+                          <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded text-[9px] font-bold border bg-cyan-950/80 text-cyan-300 border-cyan-500/30">
+                            <CalendarClock className="w-2.5 h-2.5" />
+                            <span>Compra a {tx.installmentMonths ?? ''} meses</span>
+                          </span>
                         )}
                         {tx.debtTicketId && (
                           <span

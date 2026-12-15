@@ -26,6 +26,8 @@ public class TransactionResponse {
     private String description;
     private String senderOrRecipient;
     private Long debtTicketId;
+    private Long installmentPlanId;
+    private Integer installmentMonths;
     private String debtTicketDescription;
     private String debtTicketDebtorName;
     private LocalDateTime transactionDate;

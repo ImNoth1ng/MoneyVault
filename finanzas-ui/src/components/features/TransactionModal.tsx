@@ -22,8 +22,10 @@ import {
   Pencil,
   Unlink,
   CreditCard,
+  CalendarClock,
 } from 'lucide-react';
 import { useAccounts } from '../../hooks/useAccounts';
+import { useCreateInstallmentPlan, previewMonthlyPayment } from '../../hooks/useInstallmentPlans';
 import { useDebtors, useDebtTickets } from '../../hooks/useDebts';
 import {
   useCreateTransaction,
@@ -87,6 +89,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const { data: tickets = [] } = useDebtTickets();
 
   const createTxMutation = useCreateTransaction();
+  const createPlanMutation = useCreateInstallmentPlan();
+
+  // --- Compra a meses (solo gastos nuevos con tarjeta de crédito) ---
+  const [isInstallmentPurchase, setIsInstallmentPurchase] = useState(false);
+  const [installmentMonths, setInstallmentMonths] = useState<number>(12);
+  const [installmentInterestFree, setInstallmentInterestFree] = useState(true);
+  const [installmentRate, setInstallmentRate] = useState<string>('');
   const updateTxMutation = useUpdateTransaction();
   const createRecurringMutation = useCreateRecurringTransaction();
 
@@ -209,6 +218,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setError(null);
     setSaveAsRecurring(false);
     setRecurringName('');
+    setIsInstallmentPurchase(false);
+    setInstallmentMonths(12);
+    setInstallmentInterestFree(true);
+    setInstallmentRate('');
 
     // Reset de campos de ticket
     setEditTicketAction('KEEP');
@@ -415,6 +428,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     : parsedAmount;
 
   const currentAccount = activeAccounts.find((a) => String(a.id) === String(selectedAccountId));
+  const canUseInstallments = txType === 'EXPENSE' && !isEditing && currentAccount?.type === 'CREDIT';
+  const installmentPreview = previewMonthlyPayment(
+    parsedAmount,
+    installmentMonths,
+    installmentInterestFree ? 0 : parseFloat(installmentRate) || 0
+  );
   const destAccount = activeAccounts.find((a) => String(a.id) === String(destinationAccountId));
   const selectedExistingTicket = pendingTickets.find((t) => String(t.id) === String(targetTicketId));
   const linkedTicket = transactionToEdit?.debtTicketId
@@ -636,6 +655,30 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           editSuccessMsg += ` Se sincronizó el cargo de ${formatCurrency(parsedTicketAmount)} en el ticket por cobrar.`;
         }
         onSuccess(editSuccessMsg);
+      } else if (canUseInstallments && isInstallmentPurchase) {
+        // Compra a meses: el servidor registra el gasto completo en la tarjeta y el plan de mensualidades
+        const rate = installmentInterestFree ? 0 : parseFloat(installmentRate) || 0;
+        if (!installmentInterestFree && rate <= 0) {
+          setError('Indica la tasa de interés anual o marca la compra como meses sin intereses.');
+          return;
+        }
+        if (attachToTicket) {
+          setError('Una compra a meses no se puede adjuntar a un ticket por cobrar. Desactiva una de las dos opciones.');
+          return;
+        }
+        const plan = await createPlanMutation.mutateAsync({
+          creditAccountId: Number(selectedAccountId),
+          description: description.trim() || finalTag || 'Compra a meses',
+          principal: parsedAmount,
+          months: installmentMonths,
+          interestRate: rate,
+          category: finalTag || undefined,
+          purchaseDate: toBackendLocalDateTime(transactionDate),
+        });
+        onSuccess(
+          `Compra a ${installmentMonths} ${rate > 0 ? 'meses con intereses' : 'MSI'} registrada en ${currentAccount?.name ?? 'tu tarjeta'}: ` +
+            `${formatCurrency(Number(plan.monthlyPayment))} al mes. La deuda de la tarjeta subió ${formatCurrency(parsedAmount)}.`
+        );
       } else {
         await createTxMutation.mutateAsync(payload);
 
@@ -1422,6 +1465,101 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-medium focus:outline-none focus:border-emerald-500 transition"
             />
           </div>
+
+          {/* SECCIÓN: COMPRA A MESES (MSI / CON INTERESES) — solo gastos nuevos con tarjeta de crédito */}
+          {canUseInstallments && (
+            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-cyan-500/30 space-y-3">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isInstallmentPurchase}
+                  onChange={(e) => setIsInstallmentPurchase(e.target.checked)}
+                  className="rounded accent-cyan-500 w-4 h-4"
+                />
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <CalendarClock className="w-4 h-4 text-cyan-400" />
+                  Compra a meses
+                </span>
+              </label>
+
+              {isInstallmentPurchase && (
+                <>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Plazo</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[3, 6, 9, 12, 18, 24].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setInstallmentMonths(m)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                            installmentMonths === m
+                              ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50'
+                              : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                          }`}
+                        >
+                          {m} meses
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min={2}
+                        max={60}
+                        value={installmentMonths}
+                        onChange={(e) => setInstallmentMonths(Math.max(2, Math.min(60, parseInt(e.target.value) || 2)))}
+                        className="w-16 px-2 py-1 bg-slate-900 border border-slate-700/80 rounded-lg text-white text-[11px] font-bold"
+                        title="Otro plazo"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={installmentInterestFree}
+                        onChange={(e) => setInstallmentInterestFree(e.target.checked)}
+                        className="rounded accent-emerald-500 w-4 h-4"
+                      />
+                      Meses sin intereses (MSI)
+                    </label>
+                    {!installmentInterestFree && (
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={installmentRate}
+                        onChange={(e) => setInstallmentRate(e.target.value)}
+                        placeholder="Tasa anual % (ej. 36)"
+                        className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700/80 rounded-xl text-white text-xs font-semibold"
+                      />
+                    )}
+                  </div>
+
+                  {parsedAmount > 0 && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">Mensualidad</p>
+                        <p className="font-mono font-black text-white">{formatCurrency(installmentPreview.monthly)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total a pagar</p>
+                        <p className="font-mono font-black text-white">{formatCurrency(installmentPreview.total)}</p>
+                        {installmentPreview.total > parsedAmount && (
+                          <p className="text-[10px] text-rose-300 font-semibold">
+                            Intereses: {formatCurrency(installmentPreview.total - parsedAmount)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
+                    La compra completa se suma a la deuda de la tarjeta; cada mensualidad se asigna a su fecha de corte para que sepas cuánto pagar cada mes.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
 
           {/* SECCIÓN: ADJUNTAR GASTO A TICKET DE DEUDA (NUEVO O EXISTENTE) */}
           {txType === 'EXPENSE' && (
