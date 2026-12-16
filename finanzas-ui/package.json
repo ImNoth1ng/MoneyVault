@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.10.0",
-  "versionName": "Black Rayquaza",
+  "version": "0.11.0",
+  "versionName": "Elastic Ditto",
   "type": "module",
   "scripts": {
     "dev": "vite",

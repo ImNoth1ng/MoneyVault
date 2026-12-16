@@ -469,31 +469,33 @@ export default function DebtorsPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5">
                       <button
                         onClick={() => setInstallmentTicket(ticket)}
-                        className="px-3 py-1.5 btn-emerald rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 btn-emerald rounded-xl text-xs font-bold transition flex items-center gap-1"
                       >
                         <HandCoins className="w-3.5 h-3.5" />
-                        <span>Registrar Abono</span>
+                        <span><span className="hidden sm:inline">Registrar </span>Abono</span>
                       </button>
                       <button
                         onClick={() => setReviewTicket(ticket)}
-                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
                       >
                         <Share2 className="w-3.5 h-3.5 text-cyan-400" />
                         <span>Compartir</span>
                       </button>
                       <button
                         onClick={() => handleOpenTicketModal(ticket.debtorId, ticket)}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
+                        className="min-h-[36px] min-w-[36px] justify-center px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
                         title="Editar Ticket"
+                        aria-label="Editar Ticket"
                       >
                         <Edit2 className="w-3.5 h-3.5 text-cyan-400" />
                       </button>
                       <button
                         onClick={() => handleDeleteTicket(ticket.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                        aria-label="Eliminar Ticket"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
                         title="Eliminar Ticket"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -522,82 +524,82 @@ export default function DebtorsPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Deudores, Tickets y Servicios</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">Gestión de cobranza, préstamos y cobros periódicos por deudor</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3">
           <button
             onClick={() => handleOpenDebtorModal()}
-            className="px-3.5 py-2 bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+            className="justify-center min-h-[44px] sm:min-h-0 px-2 sm:px-3.5 py-2 bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
           >
-            <Users className="w-4 h-4 text-cyan-400" />
-            <span>Nuevo Deudor</span>
+            <Users className="w-4 h-4 shrink-0 text-cyan-400" />
+            <span><span className="hidden sm:inline">Nuevo </span>Deudor</span>
           </button>
           <button
             onClick={() => handleOpenRecurringModal()}
-            className="px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+            className="justify-center min-h-[44px] sm:min-h-0 px-2 sm:px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
           >
-            <Zap className="w-4 h-4 text-emerald-400" />
-            <span>Nuevo Servicio</span>
+            <Zap className="w-4 h-4 shrink-0 text-emerald-400" />
+            <span><span className="hidden sm:inline">Nuevo </span>Servicio</span>
           </button>
           <button
             onClick={() => handleOpenTicketModal()}
-            className="px-4 py-2 btn-emerald text-xs font-bold rounded-xl transition flex items-center gap-2"
+            className="justify-center min-h-[44px] sm:min-h-0 px-2 sm:px-4 py-2 btn-emerald text-xs font-bold rounded-xl transition flex items-center gap-1.5 sm:gap-2"
           >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo Ticket</span>
+            <Plus className="w-4 h-4 shrink-0" />
+            <span><span className="hidden sm:inline">Nuevo </span>Ticket</span>
           </button>
         </div>
       </div>
 
       {/* Stats Summary Minimal Dark */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="hidden sm:block shrink-0 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
             <DollarSign className="w-6 h-6" />
           </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Total Pendiente por Cobrar</p>
-            <p className="text-2xl font-black text-white tracking-tight">{formatCurrency(totalPendingDebt)}</p>
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400">Total Pendiente por Cobrar</p>
+            <p className="text-lg sm:text-2xl font-black truncate text-white tracking-tight">{formatCurrency(totalPendingDebt)}</p>
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl">
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="hidden sm:block shrink-0 p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl">
             <HandCoins className="w-6 h-6" />
           </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Por Cobrar a Pagos</p>
-            <p className="text-2xl font-mono font-black text-white tracking-tight">{formatCurrency(totalInstallmentRemaining)}</p>
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-400">Por Cobrar a Pagos</p>
+            <p className="text-lg sm:text-2xl font-mono font-black truncate text-white tracking-tight">{formatCurrency(totalInstallmentRemaining)}</p>
             <p className="text-[10px] text-slate-400 font-semibold">No cuenta en el dinero libre</p>
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="hidden sm:block shrink-0 p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
             <Users className="w-6 h-6" />
           </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Deudores Registrados</p>
-            <p className="text-2xl font-black text-white tracking-tight">{debtors.length}</p>
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-cyan-400">Deudores Registrados</p>
+            <p className="text-lg sm:text-2xl font-black truncate text-white tracking-tight">{debtors.length}</p>
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="hidden sm:block shrink-0 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
             <Zap className="w-6 h-6" />
           </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Servicios Recurrentes</p>
-            <p className="text-2xl font-black text-white tracking-tight">{recurringItems.length}</p>
+          <div className="min-w-0">
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400">Servicios Recurrentes</p>
+            <p className="text-lg sm:text-2xl font-black truncate text-white tracking-tight">{recurringItems.length}</p>
           </div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-slate-800 flex items-center gap-6 overflow-x-auto pb-1">
+      <div className="border-b border-slate-800 flex items-center gap-5 sm:gap-6 overflow-x-auto [scrollbar-width:none] -mx-4 px-4 sm:mx-0 sm:px-0">
         <button
           onClick={() => setActiveTab('tickets_pending')}
           className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
@@ -659,8 +661,8 @@ export default function DebtorsPage() {
           ) : (
             <>
             {installmentTicketsList.length > 0 && (
-              <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1.5">
-                <HandCoins className="w-3.5 h-3.5 text-amber-400" />
+              <p className="text-[11px] text-slate-400 font-medium">
+                <HandCoins className="w-3.5 h-3.5 text-amber-400 inline-block align-[-2px] mr-1.5" />
                 Los tickets en <strong className="text-amber-300">ámbar</strong> son a pagos: lo que falta no se suma al total pendiente ni a tu dinero libre.
               </p>
             )}
@@ -701,19 +703,19 @@ export default function DebtorsPage() {
                       )}
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5">
                       <button
                         onClick={() => handleTogglePaid(ticket)}
-                        className="px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Marcar Pagado</span>
+                        <span><span className="hidden sm:inline">Marcar </span>Pagado</span>
                       </button>
                       
                       {/* BOTÓN COMPARTIR / FICHA SS */}
                       <button
                         onClick={() => setReviewTicket(ticket)}
-                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
                         title="Ver Ficha para Compartir por WhatsApp / PDF"
                       >
                         <Share2 className="w-3.5 h-3.5 text-cyan-400" />
@@ -722,15 +724,17 @@ export default function DebtorsPage() {
 
                       <button
                         onClick={() => handleOpenTicketModal(ticket.debtorId, ticket)}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
+                        className="min-h-[36px] min-w-[36px] justify-center px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
                         title="Editar Ticket"
+                        aria-label="Editar Ticket"
                       >
                         <Edit2 className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Editar</span>
+                        <span className="hidden sm:inline">Editar</span>
                       </button>
                       <button
                         onClick={() => handleDeleteTicket(ticket.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                        aria-label="Eliminar Ticket"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
                         title="Eliminar Ticket"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -791,7 +795,7 @@ export default function DebtorsPage() {
                       )}
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5">
                       {!isInstallmentTicket(ticket) && (
                         <button
                           onClick={() => handleTogglePaid(ticket)}
@@ -806,7 +810,7 @@ export default function DebtorsPage() {
                       {/* BOTÓN COMPARTIR / FICHA SS */}
                       <button
                         onClick={() => setReviewTicket(ticket)}
-                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        className="flex-1 sm:flex-none justify-center min-h-[36px] px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
                         title="Ver Ficha para Compartir por WhatsApp / PDF"
                       >
                         <Share2 className="w-3.5 h-3.5 text-cyan-400" />
@@ -815,7 +819,8 @@ export default function DebtorsPage() {
 
                       <button
                         onClick={() => handleDeleteTicket(ticket.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                        aria-label="Eliminar Ticket"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
                         title="Eliminar Ticket"
                       >
                         <Trash2 className="w-4 h-4" />

@@ -338,9 +338,9 @@ export const TransactionsPage = () => {
   return (
     <div className="space-y-6">
       {/* Encabezado y Botones de Creación Rápida */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               Movimientos
             </h1>
@@ -353,10 +353,10 @@ export const TransactionsPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-6 gap-2 sm:flex sm:items-center sm:flex-wrap">
           <button
             onClick={() => handleOpenCreateModal('EXPENSE')}
-            className="px-4 py-2.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-rose-950/30 active:scale-[0.98]"
+            className="col-span-3 justify-center min-h-[44px] px-4 py-2.5 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-rose-950/30 active:scale-[0.98]"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Nuevo Gasto</span>
@@ -364,7 +364,7 @@ export const TransactionsPage = () => {
 
           <button
             onClick={() => handleOpenCreateModal('INCOME')}
-            className="px-4 py-2.5 btn-emerald rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 active:scale-[0.98]"
+            className="col-span-3 justify-center min-h-[44px] px-4 py-2.5 btn-emerald rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 active:scale-[0.98]"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Nuevo Ingreso</span>
@@ -372,11 +372,11 @@ export const TransactionsPage = () => {
 
           <button
             onClick={() => handleOpenCreateModal('TRANSFER')}
-            className="px-3.5 py-2.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-[0.98]"
+            className="col-span-2 justify-center min-h-[44px] px-2 sm:px-3.5 py-2.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-[0.98]"
             title="Transferir entre cuentas propias"
           >
-            <ArrowLeftRight className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Transferir</span>
+            <ArrowLeftRight className="w-4 h-4 shrink-0 text-cyan-400" />
+            <span>Transferir</span>
           </button>
 
           <button
@@ -386,20 +386,22 @@ export const TransactionsPage = () => {
               );
               handleOpenCreateModal('TRANSFER', firstCredit ? firstCredit.id : null);
             }}
-            className="px-3.5 py-2.5 bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-[0.98]"
+            className="col-span-2 justify-center min-h-[44px] px-2 sm:px-3.5 py-2.5 bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-[0.98]"
             title="Pagar tarjeta de crédito y liberar línea"
           >
-            <CreditCard className="w-4 h-4 text-amber-400" />
-            <span>Pagar Tarjeta</span>
+            <CreditCard className="w-4 h-4 shrink-0 text-amber-400" />
+            <span className="sm:hidden">Pagar TDC</span>
+            <span className="hidden sm:inline">Pagar Tarjeta</span>
           </button>
 
           <button
             onClick={() => handleOpenCreateModal('INVESTMENT')}
-            className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 active:scale-[0.98]"
+            className="col-span-2 justify-center min-h-[44px] px-2 sm:px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/30 active:scale-[0.98]"
             title="Mandar dinero al pool de inversión"
           >
-            <TrendingUp className="w-4 h-4 stroke-[3]" />
-            <span>Mandar a Invertir</span>
+            <TrendingUp className="w-4 h-4 shrink-0 stroke-[3]" />
+            <span className="sm:hidden">Invertir</span>
+            <span className="hidden sm:inline">Mandar a Invertir</span>
           </button>
         </div>
       </div>
@@ -424,16 +426,17 @@ export const TransactionsPage = () => {
       {/* SECCIÓN DE MOVIMIENTOS RECURRENTES (PLANTILLAS DE 1 CLIC O RELLENADO AUTOMÁTICO) */}
       <div className="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="hidden sm:block shrink-0 p-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
               <Repeat className="w-4 h-4 stroke-[2.5]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black text-white tracking-tight">
-                  Movimientos Recurrentes y Frecuentes
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm font-black text-white tracking-tight flex items-center gap-1.5">
+                  <Repeat className="sm:hidden w-4 h-4 text-cyan-400 stroke-[2.5]" />
+                  <span>Recurrentes<span className="hidden sm:inline"> y Frecuentes</span></span>
                 </h2>
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold whitespace-nowrap bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   {recurringTransactions.length} configurados
                 </span>
               </div>
@@ -445,7 +448,7 @@ export const TransactionsPage = () => {
 
           <button
             onClick={handleOpenCreateRecurring}
-            className="px-3.5 py-2 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 self-start sm:self-auto active:scale-[0.98]"
+            className="px-3.5 py-2 min-h-[40px] sm:min-h-0 justify-center bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 sm:self-auto active:scale-[0.98]"
           >
             <Plus className="w-3.5 h-3.5 stroke-[3]" />
             <span>Nuevo Recurrente</span>
@@ -605,18 +608,19 @@ export const TransactionsPage = () => {
           <button
             onClick={handlePrevMonth}
             disabled={selectedMonth === 'ALL'}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2.5 sm:p-2 shrink-0 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition disabled:opacity-30 disabled:cursor-not-allowed"
             title="Mes Anterior"
+            aria-label="Mes Anterior"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center gap-2 flex-1 min-w-0 sm:flex-none">
+            <Calendar className="w-4 h-4 shrink-0 text-emerald-400" />
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-emerald-500 transition cursor-pointer"
+              className="w-full min-w-0 sm:w-auto bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 sm:py-1.5 text-xs font-bold text-white focus:outline-none focus:border-emerald-500 transition cursor-pointer"
             >
               <optgroup label="Filtrar por Mes">
                 {availableMonths.map((mKey) => (
@@ -632,8 +636,9 @@ export const TransactionsPage = () => {
           <button
             onClick={handleNextMonth}
             disabled={selectedMonth === 'ALL'}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2.5 sm:p-2 shrink-0 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition disabled:opacity-30 disabled:cursor-not-allowed"
             title="Mes Siguiente"
+            aria-label="Mes Siguiente"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -667,15 +672,15 @@ export const TransactionsPage = () => {
       </div>
 
       {/* TARJETAS KPI DE RESUMEN FINANCIERO (Calculadas para el Mes Seleccionado) */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Gastos */}
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center justify-between">
-          <div>
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
               Total Gastos{' '}
-              {selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}
+              <span className="hidden sm:inline">{selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}</span>
             </p>
-            <p className="text-2xl font-mono font-black text-rose-300 mt-1">
+            <p className="text-base sm:text-xl xl:text-2xl font-mono font-black truncate text-rose-300 mt-1">
               {formatCurrency(totalExpenses)}
             </p>
             <p className="text-[10px] text-slate-400 mt-0.5 font-semibold">
@@ -683,39 +688,39 @@ export const TransactionsPage = () => {
               {selectedMonth === 'ALL' ? 'histórico' : formatMonthName(selectedMonth)}
             </p>
           </div>
-          <div className="p-3 bg-rose-500/15 border border-rose-500/30 text-rose-400 rounded-xl">
+          <div className="hidden sm:block shrink-0 p-3 bg-rose-500/15 border border-rose-500/30 text-rose-400 rounded-xl">
             <TrendingDown className="w-6 h-6" />
           </div>
         </div>
 
         {/* Total Ingresos */}
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center justify-between">
-          <div>
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
               Total Ingresos{' '}
-              {selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}
+              <span className="hidden sm:inline">{selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}</span>
             </p>
-            <p className="text-2xl font-mono font-black text-emerald-300 mt-1">
+            <p className="text-base sm:text-xl xl:text-2xl font-mono font-black truncate text-emerald-300 mt-1">
               {formatCurrency(totalIncomes)}
             </p>
             <p className="text-[10px] text-slate-400 mt-0.5 font-semibold">
               {monthTransactions.filter((t) => t.type === 'INCOME').length} depósito(s) o abonos
             </p>
           </div>
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
+          <div className="hidden sm:block shrink-0 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
             <TrendingUp className="w-6 h-6" />
           </div>
         </div>
 
         {/* Balance Neto */}
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center justify-between">
-          <div>
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
               Flujo Neto{' '}
-              {selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}
+              <span className="hidden sm:inline">{selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}</span>
             </p>
             <p
-              className={`text-2xl font-mono font-black mt-1 ${
+              className={`text-base sm:text-xl xl:text-2xl font-mono font-black truncate mt-1 ${
                 netFlow >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -725,26 +730,26 @@ export const TransactionsPage = () => {
               {netFlow >= 0 ? 'Superávit en el periodo' : 'Déficit en el periodo'}
             </p>
           </div>
-          <div className="p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
+          <div className="hidden sm:block shrink-0 p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
             <Wallet className="w-6 h-6" />
           </div>
         </div>
 
         {/* Total Registros */}
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center justify-between">
-          <div>
+        <div className="glass-card rounded-2xl p-3.5 sm:p-5 border border-slate-800 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Movimientos{' '}
-              {selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}
+              <span className="hidden sm:inline">{selectedMonth === 'ALL' ? 'Histórico' : `(${formatMonthName(selectedMonth)})`}</span>
             </p>
-            <p className="text-2xl font-mono font-black text-white mt-1">
+            <p className="text-base sm:text-xl xl:text-2xl font-mono font-black truncate text-white mt-1">
               {monthTransactions.length}
             </p>
             <p className="text-[10px] text-slate-400 mt-0.5 font-semibold">
               Registros en el periodo
             </p>
           </div>
-          <div className="p-3 bg-slate-800 border border-slate-700 text-slate-300 rounded-xl">
+          <div className="hidden sm:block shrink-0 p-3 bg-slate-800 border border-slate-700 text-slate-300 rounded-xl">
             <Receipt className="w-6 h-6" />
           </div>
         </div>
@@ -753,11 +758,11 @@ export const TransactionsPage = () => {
       {/* BARRA DE FILTROS Y CONTROLES */}
       <div className="glass-card p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-4">
         {/* Pestañas Principales (Todos, Gastos, Ingresos, Transferencias) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 [scrollbar-width:none]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 [scrollbar-width:none] -mx-4 px-4 sm:mx-0 sm:px-0">
             <button
               onClick={() => setActiveTab('ALL')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 whitespace-nowrap ${
                 activeTab === 'ALL'
                   ? 'bg-slate-700 text-white shadow'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -767,7 +772,7 @@ export const TransactionsPage = () => {
             </button>
             <button
               onClick={() => setActiveTab('EXPENSE')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'EXPENSE'
                   ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow'
                   : 'text-slate-400 hover:text-rose-300 hover:bg-slate-800'
@@ -778,7 +783,7 @@ export const TransactionsPage = () => {
             </button>
             <button
               onClick={() => setActiveTab('INCOME')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'INCOME'
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow'
                   : 'text-slate-400 hover:text-emerald-300 hover:bg-slate-800'
@@ -789,7 +794,7 @@ export const TransactionsPage = () => {
             </button>
             <button
               onClick={() => setActiveTab('TRANSFER')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                 activeTab === 'TRANSFER'
                   ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow'
                   : 'text-slate-400 hover:text-cyan-300 hover:bg-slate-800'
@@ -803,14 +808,14 @@ export const TransactionsPage = () => {
           </div>
 
           {/* Filtro por Cuenta */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full lg:w-auto">
             <span className="text-[11px] font-bold text-slate-400 uppercase hidden md:inline">
               Cuenta:
             </span>
             <select
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
+              className="w-full lg:w-auto min-w-0 px-3 py-2 lg:py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-white text-xs font-semibold focus:outline-none focus:border-emerald-500 transition"
             >
               <option value="ALL">Todas las cuentas</option>
               {accounts.map((acc) => (
@@ -823,9 +828,9 @@ export const TransactionsPage = () => {
         </div>
 
         {/* Buscador y Etiquetas */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-3">
           {/* Buscador */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0 xl:min-w-[260px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -925,7 +930,142 @@ export const TransactionsPage = () => {
           </div>
         </div>
       ) : (
-        <div className="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+        <>
+        {/* Vista de tarjetas (móvil y tablet): el monto siempre visible sin scroll horizontal */}
+        <ul className="lg:hidden glass-card rounded-2xl border border-slate-800 divide-y divide-slate-800/60 overflow-hidden">
+          {filteredTransactions.map((tx) => {
+            const isExpense = tx.type === 'EXPENSE';
+            const isIncome = tx.type === 'INCOME';
+            const isTransfer = tx.type === 'TRANSFER';
+            const isInvestment =
+              isTransfer && (tx.destinationAccountType === 'INVESTMENT' || tx.category === 'Inversión');
+            const amountNum = Number(tx.amount) || 0;
+            const dateLabel = tx.transactionDate ? formatDate(tx.transactionDate) : formatDate(tx.createdAt || '');
+
+            return (
+              <li key={tx.id} className="p-3.5 flex items-start gap-3">
+                <div
+                  className={`p-2 rounded-xl shrink-0 mt-0.5 ${
+                    isExpense
+                      ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                      : isIncome
+                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                      : isInvestment
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30'
+                  }`}
+                >
+                  {isExpense && <ArrowDownLeft className="w-4 h-4" />}
+                  {isIncome && <ArrowUpRight className="w-4 h-4" />}
+                  {isTransfer && !isInvestment && <ArrowLeftRight className="w-4 h-4" />}
+                  {isInvestment && <TrendingUp className="w-4 h-4 stroke-[2.5]" />}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-extrabold text-white text-[13px] leading-snug break-words min-w-0">
+                      {tx.description ||
+                        (isExpense ? 'Gasto registrado' : isIncome ? 'Ingreso registrado' : 'Transferencia')}
+                    </p>
+                    <span
+                      className={`font-mono font-black text-[13px] whitespace-nowrap shrink-0 ${
+                        isExpense ? 'text-rose-400' : isIncome ? 'text-emerald-400' : 'text-cyan-400'
+                      }`}
+                    >
+                      {isExpense
+                        ? `-${formatCurrency(amountNum)}`
+                        : isIncome
+                        ? `+${formatCurrency(amountNum)}`
+                        : formatCurrency(amountNum)}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-400 font-semibold mt-0.5 break-words">
+                    <span className="text-slate-300">{tx.accountName || `Cuenta #${tx.accountId}`}</span>
+                    {isTransfer && tx.destinationAccountName && (
+                      <span className="text-cyan-400"> → {tx.destinationAccountName}</span>
+                    )}
+                    <span className="text-slate-500"> · {dateLabel}</span>
+                  </p>
+
+                  {tx.senderOrRecipient && (
+                    <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mt-0.5 min-w-0">
+                      <User className="w-3 h-3 shrink-0 text-cyan-400" />
+                      <span className="truncate">{tx.senderOrRecipient}</span>
+                    </p>
+                  )}
+
+                  <div className="flex items-end justify-between gap-2 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      {tx.category && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 border border-slate-700/80 text-slate-300">
+                          {tx.category}
+                        </span>
+                      )}
+                      {!isMine(tx) && tx.createdByUsername && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold border bg-cyan-950/80 text-cyan-300 border-cyan-500/30">
+                          <Users className="w-2.5 h-2.5" />
+                          <span>Por {tx.createdByUsername}</span>
+                        </span>
+                      )}
+                      {tx.installmentPlanId && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold border bg-cyan-950/80 text-cyan-300 border-cyan-500/30">
+                          <CalendarClock className="w-2.5 h-2.5" />
+                          <span>{tx.installmentMonths ?? ''} meses</span>
+                        </span>
+                      )}
+                      {tx.debtTicketId && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold border ${
+                            isExpense
+                              ? 'bg-cyan-950/80 text-cyan-300 border-cyan-500/30'
+                              : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          <Receipt className="w-2.5 h-2.5" />
+                          <span>Ticket #{tx.debtTicketId}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {isMine(tx) && (
+                      <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mb-1">
+                        {isExpense && !tx.debtTicketId && (
+                          <button
+                            onClick={() => handleOpenEditTransaction(tx, true)}
+                            className="w-9 h-9 flex items-center justify-center text-cyan-400 hover:bg-cyan-500/15 rounded-xl transition"
+                            title="Adjuntar este gasto a un Ticket por Cobrar"
+                            aria-label="Adjuntar a ticket"
+                          >
+                            <Receipt className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleOpenEditTransaction(tx, false)}
+                          className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl transition"
+                          title="Editar movimiento y ajustar saldos"
+                          aria-label="Editar"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(tx)}
+                          className="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                          title="Eliminar movimiento y revertir saldos"
+                          aria-label="Eliminar"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="hidden lg:block glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
@@ -1140,6 +1280,7 @@ export const TransactionsPage = () => {
             </table>
           </div>
         </div>
+        </>
       )}
 
       {/* Modal para Crear / Editar Movimiento */}

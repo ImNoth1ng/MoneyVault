@@ -134,32 +134,34 @@ export const Dashboard = () => {
   return (
     <div className="space-y-6">
       {/* Encabezado Principal */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Dashboard Financiero</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">Control de Dinero Libre, Liquidez Total y Deudas en Tarjeta</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3">
           <Link
             to="/movimientos"
-            className="px-4 py-2.5 bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+            className="px-2 sm:px-4 py-2.5 min-h-[44px] bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <ArrowLeftRight className="w-4 h-4 text-emerald-400" />
+            <ArrowLeftRight className="w-4 h-4 shrink-0 text-emerald-400" />
             <span>Movimientos</span>
           </Link>
           <button
             onClick={() => setShowSnapshotModal(true)}
-            className="px-4 py-2.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-2"
+            className="px-2 sm:px-4 py-2.5 min-h-[44px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 sm:gap-2"
           >
-            <Camera className="w-4 h-4 text-emerald-400" />
-            <span>Capturar Snapshot Global</span>
+            <Camera className="w-4 h-4 shrink-0 text-emerald-400" />
+            <span className="sm:hidden">Snapshot</span>
+            <span className="hidden sm:inline">Capturar Snapshot Global</span>
           </button>
           <Link
             to="/accounts?type=DEBIT"
-            className="px-4 py-2.5 btn-emerald text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+            className="px-2 sm:px-4 py-2.5 min-h-[44px] btn-emerald text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Gestionar Cuentas</span>
+            <Plus className="w-4 h-4 shrink-0 stroke-[3]" />
+            <span className="sm:hidden">Cuentas</span>
+            <span className="hidden sm:inline">Gestionar Cuentas</span>
           </Link>
         </div>
       </div>
@@ -750,11 +752,11 @@ export const Dashboard = () => {
                 return (
                   <div
                     key={tx.id}
-                    className="p-3 bg-slate-900/90 border border-slate-800 rounded-xl flex items-center justify-between hover:border-slate-700 transition"
+                    className="p-3 bg-slate-900/90 border border-slate-800 rounded-xl flex items-center justify-between gap-3 hover:border-slate-700 transition"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`p-2 rounded-xl ${
+                        className={`p-2 rounded-xl shrink-0 ${
                           isExpense
                             ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                             : isIncome
@@ -766,19 +768,19 @@ export const Dashboard = () => {
                         {isIncome && <ArrowUpRight className="w-4 h-4" />}
                         {!isExpense && !isIncome && <ArrowLeftRight className="w-4 h-4" />}
                       </div>
-                      <div>
-                        <p className="text-xs font-bold text-white leading-tight">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white leading-tight truncate">
                           {tx.description || (isExpense ? 'Gasto' : isIncome ? 'Ingreso' : 'Transferencia')}
                         </p>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-slate-400 truncate">
                           <span className="font-semibold text-slate-300">{tx.accountName}</span>
-                          {tx.category && <span className="text-emerald-400">• {tx.category}</span>}
-                        </div>
+                          {tx.category && <span className="text-emerald-400"> • {tx.category}</span>}
+                        </p>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <span
-                        className={`font-mono font-black text-xs ${
+                        className={`font-mono font-black text-xs whitespace-nowrap ${
                           isExpense ? 'text-rose-400' : isIncome ? 'text-emerald-400' : 'text-cyan-400'
                         }`}
                       >

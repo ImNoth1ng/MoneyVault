@@ -572,7 +572,7 @@ export default function InvestmentsPage() {
     <div className="space-y-6 animate-in fade-in duration-200">
       
       {/* 🚀 CABECERA PRINCIPAL */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="p-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
@@ -591,29 +591,31 @@ export default function InvestmentsPage() {
         </div>
 
         {/* Botones de Acción */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5 sm:flex-wrap">
           <button
             onClick={handleRefreshQuotes}
             disabled={refreshQuotesMutation.isPending}
-            className="px-3.5 py-2.5 bg-slate-900 border border-slate-700/80 hover:border-slate-600 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow hover:text-white"
+            className="justify-center min-h-[44px] px-3.5 py-2.5 bg-slate-900 border border-slate-700/80 hover:border-slate-600 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow hover:text-white"
             title="Refrescar cotizaciones de mercado en tiempo real"
           >
             <RefreshCw className={`w-4 h-4 text-cyan-400 ${refreshQuotesMutation.isPending ? 'animate-spin' : ''}`} />
-            <span>Refrescar Mercado</span>
+            <span className="sm:hidden">Refrescar</span>
+            <span className="hidden sm:inline">Refrescar Mercado</span>
           </button>
 
           <button
             onClick={() => setIsFundModalOpen(true)}
-            className="px-3.5 py-2.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow"
+            className="justify-center min-h-[44px] px-3.5 py-2.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow"
             title="Transferir fondos desde tu cuenta bancaria al pool de liquidez del broker"
           >
-            <Wallet className="w-4 h-4 text-cyan-400" />
-            <span>Mandar a Invertir</span>
+            <Wallet className="w-4 h-4 shrink-0 text-cyan-400" />
+            <span className="sm:hidden">Fondear</span>
+            <span className="hidden sm:inline">Mandar a Invertir</span>
           </button>
 
           <button
             onClick={handleOpenBuyModal}
-            className="px-4 py-2.5 btn-emerald text-white rounded-xl text-xs font-black transition flex items-center gap-2 shadow-lg shadow-emerald-950/30"
+            className="col-span-2 justify-center min-h-[44px] px-4 py-2.5 btn-emerald text-white rounded-xl text-xs font-black transition flex items-center gap-2 shadow-lg shadow-emerald-950/30"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Nueva Posición / Compra</span>
@@ -640,7 +642,7 @@ export default function InvestmentsPage() {
       )}
 
       {/* 📊 TARJETAS KPIS DE RENDIMIENTO Y LIQUIDEZ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
         
         {/* KPI 1: Valor Total Portafolio */}
         <div className="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800 flex flex-col justify-between relative overflow-hidden group hover:border-slate-700/80 transition shadow-lg">
@@ -1129,9 +1131,9 @@ export default function InvestmentsPage() {
 
       {/* 📋 LISTADO DE ACTIVOS / ACCIONES EN CARTERA */}
       <div className="glass-card rounded-3xl border border-slate-800 overflow-hidden shadow-2xl">
-        <div className="p-5 border-b border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-black text-white tracking-tight flex items-center gap-2">
+        <div className="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="w-full sm:w-auto">
+            <h3 className="text-base font-black text-white tracking-tight flex items-center gap-2 flex-wrap">
               <span>Posiciones en Cartera</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                 {filteredHoldings.length} activos
@@ -1180,7 +1182,132 @@ export default function InvestmentsPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Vista de tarjetas (móvil y tablet) */}
+          <ul className="xl:hidden divide-y divide-slate-800/60">
+            {filteredHoldings.map((h) => {
+              const isUsd = h.currency === 'USD';
+              const rate = Number(h.usdToMxnRate || portfolioSummary?.usdToMxnRate) || 18.5;
+              const gainLoss = Number(h.gainLoss) || 0;
+              const isGain = gainLoss >= 0;
+              const dayChange = Number(h.dailyChangePercent) || 0;
+              const currentValueMxn =
+                Number(h.currentValueMxn ?? h.currentValueInAccountCurrency) ||
+                (isUsd ? Number(h.currentValue) * rate : Number(h.currentValue));
+              const gainLossMxn =
+                Number(h.gainLossMxn ?? h.gainLossInAccountCurrency) || (isUsd ? gainLoss * rate : gainLoss);
+              const yahooSymbol = !isUsd && !h.symbol.includes('.') ? `${h.symbol}.MX` : h.symbol;
+
+              return (
+                <li key={h.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 shrink-0 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center font-black text-[11px] text-white">
+                        {h.symbol.slice(0, 4)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-black text-white text-sm">{h.symbol}</span>
+                          <span className="px-1.5 rounded text-[9px] font-bold bg-slate-800 text-slate-300">
+                            {h.assetType || 'STOCK'}
+                          </span>
+                          <span
+                            className={`px-1.5 rounded text-[9px] font-bold border ${
+                              isUsd
+                                ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            }`}
+                          >
+                            {isUsd ? 'USD' : 'MXN'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 truncate">{h.name}</p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono font-black text-white text-sm whitespace-nowrap">
+                        {formatCurrency(isUsd ? currentValueMxn : Number(h.currentValue))}
+                        <span className="text-[10px] text-slate-400 ml-1">MXN</span>
+                      </p>
+                      <p
+                        className={`text-[11px] font-mono font-bold whitespace-nowrap ${
+                          isGain ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {gainLossMxn >= 0 ? '+' : ''}
+                        {formatCurrency(gainLossMxn)} ({isGain ? '+' : ''}
+                        {Number(h.gainLossPercent || 0).toFixed(2)}%)
+                      </p>
+                    </div>
+                  </div>
+
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 min-w-0">
+                      <dt className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Títulos</dt>
+                      <dd className="font-mono font-bold text-white truncate">{Number(h.quantity).toLocaleString()}</dd>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 min-w-0">
+                      <dt className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Broker</dt>
+                      <dd className="font-bold text-cyan-300 truncate">{h.accountName || 'Broker'}</dd>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 min-w-0">
+                      <dt className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Compra</dt>
+                      <dd className="font-mono font-bold text-slate-200 truncate">
+                        {formatCurrency(Number(h.buyPrice))} {h.currency}
+                      </dd>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 min-w-0">
+                      <dt className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Actual</dt>
+                      <dd className="font-mono font-bold text-white truncate">
+                        {formatCurrency(Number(h.currentPrice))} {h.currency}
+                      </dd>
+                      {dayChange !== 0 && (
+                        <dd className={`text-[10px] font-bold ${dayChange >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          {dayChange >= 0 ? '+' : ''}
+                          {dayChange.toFixed(2)}% hoy
+                        </dd>
+                      )}
+                    </div>
+                  </dl>
+
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditHolding(h)}
+                      className="h-9 px-3 flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-emerald-400 bg-slate-900/70 border border-slate-800 rounded-xl transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Editar</span>
+                    </button>
+                    <a
+                      href={`https://finance.yahoo.com/quote/${yahooSymbol}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-cyan-400 bg-slate-900/70 border border-slate-800 rounded-xl transition"
+                      title="Ver en Yahoo Finance"
+                      aria-label="Ver en Yahoo Finance"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteConfirmHolding(h);
+                        setRefundToCashOnDelete(true);
+                      }}
+                      className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-rose-400 bg-slate-900/70 border border-slate-800 rounded-xl transition"
+                      title="Eliminar posición"
+                      aria-label="Eliminar posición"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden xl:block overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-800 bg-[#0f172a]/90 text-emerald-400 uppercase text-[10px] font-bold tracking-wider">
@@ -1386,6 +1513,7 @@ export default function InvestmentsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

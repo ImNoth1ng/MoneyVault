@@ -248,3 +248,9 @@ html.light ::-webkit-scrollbar-track {
 html.light .glass-panel[class*="bg-[#0b0f19]"] {
   background-color: rgba(255, 255, 255, 0.85);
 }
+
+/* Los modales (fixed inset-0) suelen ser hijos de contenedores space-y-*: sin esto
+   heredan el margin-top del espaciado y quedan desplazados hacia abajo */
+[class*="space-y-"] > .fixed.inset-0 {
+  margin-top: 0;
+}
