@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.8.1",
-  "versionName": "Dried Fig",
+  "version": "0.9.0",
+  "versionName": "Iron Quince",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "@tanstack/react-query": "^5.101.2",
     "axios": "^1.18.1",
     "dayjs": "^1.11.21",

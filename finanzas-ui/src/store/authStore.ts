@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { User, LoginRequest, RegisterRequest } from '../types';
-import { authService } from '../services/authService';
+import { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
+import { authService, persistSession } from '../services/authService';
+import { profileService } from '../services/profileService';
 import { isTokenExpired } from '../utils/jwtUtils';
 import { useThemeStore } from './themeStore';
 
@@ -17,7 +18,14 @@ interface AuthStore {
   initialize: () => void;
   checkTokenExpiration: () => boolean;
   login: (credentials: LoginRequest) => Promise<void>;
+  loginWithPasskey: (autofill?: boolean) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
+  /** Aplica una sesión nueva (login, passkey o token renovado tras cambiar la contraseña). */
+  applySession: (data: AuthResponse) => void;
+  /** Actualiza datos del usuario guardado (nombre, rol, aviso de contraseña) sin tocar el token. */
+  patchUser: (changes: Partial<User>) => void;
+  /** Relee el perfil del servidor (el rol o el nombre pudieron cambiar en otro dispositivo). */
+  refreshProfile: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => ({
@@ -60,8 +68,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       try {
         const user = JSON.parse(userStr);
         set({ token, user, isAuthenticated: true, isLoading: false });
-        // La preferencia pudo cambiar en otro dispositivo
+        // La preferencia y el perfil pudieron cambiar en otro dispositivo
         void useThemeStore.getState().syncFromServer();
+        void get().refreshProfile();
         return;
       } catch {
         localStorage.removeItem('authToken');
@@ -78,15 +87,50 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({ isLoading: true });
     try {
       const data = await authService.login(credentials);
-      useThemeStore.getState().initFromUser(data.theme);
-      const userStr = localStorage.getItem('user');
-      if (userStr && data.token) {
-        set({ token: data.token, user: JSON.parse(userStr), isAuthenticated: true });
-      }
-    } catch (error) {
-      throw error;
+      get().applySession(data);
     } finally {
       set({ isLoading: false });
+    }
+  },
+
+  loginWithPasskey: async (autofill = false) => {
+    // El autocompletado espera en segundo plano: no bloquea el formulario
+    if (!autofill) set({ isLoading: true });
+    try {
+      const data = await authService.loginWithPasskey(autofill);
+      get().applySession(data);
+    } finally {
+      if (!autofill) set({ isLoading: false });
+    }
+  },
+
+  applySession: (data) => {
+    const user = persistSession(data);
+    useThemeStore.getState().initFromUser(data.theme);
+    if (user && data.token) {
+      set({ token: data.token, user, isAuthenticated: true });
+    }
+  },
+
+  patchUser: (changes) => {
+    const current = get().user;
+    if (!current) return;
+    const user = { ...current, ...changes };
+    localStorage.setItem('user', JSON.stringify(user));
+    set({ user });
+  },
+
+  refreshProfile: async () => {
+    try {
+      const profile = await profileService.get();
+      get().patchUser({
+        displayName: profile.displayName || profile.username,
+        firstName: profile.displayName || profile.username,
+        isAdmin: profile.admin,
+        mustChangePassword: profile.mustChangePassword,
+      });
+    } catch {
+      // Sin red se conserva lo guardado; un 401 ya cierra la sesión en el interceptor
     }
   },
 

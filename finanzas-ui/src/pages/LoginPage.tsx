@@ -1,18 +1,64 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { LogIn, Loader2, DollarSign } from 'lucide-react';
+import { LogIn, Loader2, DollarSign, Fingerprint } from 'lucide-react';
 import { ErrorMessage } from '../components/common/Feedback';
+import {
+  cancelPasskeyCeremony,
+  isPasskeyCancellation,
+  passkeyAutofillSupported,
+  passkeyErrorMessage,
+  passkeysSupported,
+} from '../utils/webauthn';
 
 export default function LoginPage() {
   const [error, setError] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const { login, isLoading } = useAuthStore();
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const { login, loginWithPasskey, isLoading } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
   const redirectTo = from && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+  const canUsePasskeys = passkeysSupported();
+
+  // Autocompletado de passkeys: el navegador las ofrece al enfocar el campo de usuario
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      if (!(await passkeyAutofillSupported()) || !active) return;
+      try {
+        await loginWithPasskey(true);
+        if (active) navigate(redirectTo, { replace: true });
+      } catch (e) {
+        if (active && !isPasskeyCancellation(e)) {
+          setError(passkeyErrorMessage(e, 'No se pudo iniciar sesión con la passkey.'));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      cancelPasskeyCeremony();
+    };
+    // Solo al montar la página
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handlePasskeyLogin = async () => {
+    setError('');
+    setPasskeyLoading(true);
+    try {
+      await loginWithPasskey(false);
+      navigate(redirectTo, { replace: true });
+    } catch (e) {
+      if (!isPasskeyCancellation(e)) {
+        setError(passkeyErrorMessage(e, 'No se pudo iniciar sesión con la passkey.'));
+      }
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,6 +120,7 @@ export default function LoginPage() {
               onChange={(e) => setUsername(e.target.value)}
               className="glass-input w-full px-4 py-3 rounded-xl text-sm transition-all focus:outline-none focus:border-emerald-500 placeholder-slate-500 font-semibold"
               placeholder="Tu nombre de usuario"
+              autoComplete="username webauthn"
               required
             />
           </div>
@@ -89,23 +136,43 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="glass-input w-full px-4 py-3 rounded-xl text-sm transition-all focus:outline-none focus:border-emerald-500 placeholder-slate-500 font-semibold"
               placeholder="••••••••"
+              autoComplete="current-password"
               required
             />
           </div>
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || passkeyLoading}
             className="w-full btn-emerald py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 mt-6 disabled:opacity-50 text-sm"
           >
             {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <LogIn size={20} />}
             {isLoading ? 'Iniciando sesión...' : 'Entrar a MoneyVault'}
           </button>
 
+          {canUsePasskeys && (
+            <>
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">o</span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handlePasskeyLogin()}
+                disabled={isLoading || passkeyLoading}
+                className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 hover:text-cyan-200 active:scale-[0.98] transition-all duration-200 disabled:opacity-50"
+              >
+                {passkeyLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Fingerprint className="w-5 h-5" />}
+                {passkeyLoading ? 'Esperando tu passkey...' : 'Entrar con passkey'}
+              </button>
+            </>
+          )}
+
           <p className="mt-6 text-center text-xs text-slate-400 font-medium">
-            ¿No tienes cuenta aún?{' '}
+            ¿Tienes un código de invitación?{' '}
             <Link to="/register" className="text-emerald-400 hover:text-emerald-300 font-bold underline">
-              Regístrate gratis
+              Crea tu cuenta
             </Link>
           </p>
         </form>

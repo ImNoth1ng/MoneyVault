@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { UserPlus, Loader2, DollarSign, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { UserPlus, Loader2, DollarSign, CheckCircle2, AlertCircle, Ticket } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { ErrorMessage } from '../components/common/Feedback';
+import { authService } from '../services/authService';
 
 export default function RegisterPage() {
   const [error, setError] = useState('');
@@ -10,12 +11,29 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [searchParams] = useSearchParams();
+  // El administrador puede compartir un enlace /register?code=MV-XXXX-XXXX-XXXX
+  const [invitationCode, setInvitationCode] = useState(searchParams.get('code') ?? '');
+  // Solo el primer usuario del sistema se registra sin código
+  const [invitationRequired, setInvitationRequired] = useState(true);
   const { register, isLoading } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    authService
+      .registrationStatus()
+      .then((status) => setInvitationRequired(status.invitationRequired))
+      .catch(() => setInvitationRequired(true));
+  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (invitationRequired && invitationCode.trim().length === 0) {
+      setError('Necesitas un código de invitación. Pídeselo al administrador de MoneyVault.');
+      return;
+    }
 
     if (name.trim().length < 3) {
       setError('El nombre de usuario debe tener al menos 3 caracteres.');
@@ -38,6 +56,7 @@ export default function RegisterPage() {
         email: email.trim(),
         password: password,
         passwordConfirm: passwordConfirm,
+        invitationCode: invitationRequired ? invitationCode.trim() : undefined,
       });
       navigate('/');
     } catch (e: any) {
@@ -72,6 +91,35 @@ export default function RegisterPage() {
         {error && <div className="mb-4"><ErrorMessage title="Error al registrar" message={error} /></div>}
 
         <form onSubmit={handleRegister} className="space-y-4">
+          {invitationRequired ? (
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-cyan-400 mb-1.5">
+                Código de Invitación *
+              </label>
+              <div className="relative">
+                <Ticket className="w-4 h-4 text-cyan-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={invitationCode}
+                  onChange={(e) => setInvitationCode(e.target.value.toUpperCase())}
+                  className="glass-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none focus:border-cyan-500 placeholder-slate-500 font-mono font-bold tracking-wider"
+                  placeholder="MV-XXXX-XXXX-XXXX"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                />
+              </div>
+              <p className="text-[11px] text-slate-400 font-medium mt-1">
+                El registro es solo por invitación. El administrador te da un código de un solo uso.
+              </p>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-[11px] text-cyan-300 font-semibold">
+              Eres el primer usuario: tu cuenta será la de administrador.
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
               Nombre de Usuario *
@@ -84,6 +132,7 @@ export default function RegisterPage() {
               onChange={(e) => setName(e.target.value)}
               className="glass-input w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none focus:border-emerald-500 placeholder-slate-500 font-semibold"
               placeholder="juan.perez (mínimo 3 caracteres)"
+              autoComplete="username"
               required
             />
           </div>
@@ -113,6 +162,7 @@ export default function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="glass-input w-full px-4 py-2.5 rounded-xl text-sm transition-all focus:outline-none focus:border-emerald-500 placeholder-slate-500 font-semibold"
               placeholder="Mínimo 8 caracteres"
+              autoComplete="new-password"
               required
             />
           </div>

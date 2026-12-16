@@ -49,6 +49,49 @@ public class User implements UserDetails {
         return themePreference != null ? themePreference : ThemePreference.DARK;
     }
 
+    // Nombre para mostrar (editable por el usuario); el username sigue siendo el identificador de acceso
+    @Column(name = "display_name", length = 80)
+    private String displayName;
+
+    // Identificador opaco y aleatorio del usuario para WebAuthn (no revela el id ni el username)
+    @Column(name = "webauthn_user_handle", unique = true, length = 100)
+    private String webauthnUserHandle;
+
+    // Se incrementa al cambiar/restablecer la contraseña o bloquear la cuenta: invalida los JWT emitidos antes
+    @Column(name = "session_version")
+    private Integer sessionVersion;
+
+    // El administrador restableció la contraseña: el usuario debe elegir una nueva al entrar
+    @Column(name = "must_change_password")
+    private Boolean mustChangePassword;
+
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
+    public int getEffectiveSessionVersion() {
+        return sessionVersion != null ? sessionVersion : 0;
+    }
+
+    public void bumpSessionVersion() {
+        sessionVersion = getEffectiveSessionVersion() + 1;
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return Boolean.TRUE.equals(mustChangePassword);
+    }
+
+    public boolean hasRole(String roleName) {
+        return roles != null && roles.stream().anyMatch(r -> roleName.equals(r.getName()));
+    }
+
+    public boolean isAdmin() {
+        return hasRole(Role.ADMIN);
+    }
+
+    public String getEffectiveDisplayName() {
+        return displayName != null && !displayName.isBlank() ? displayName : username;
+    }
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
     @Builder.Default
@@ -97,6 +140,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return enabled;
+        return !Boolean.FALSE.equals(enabled);
     }
 }

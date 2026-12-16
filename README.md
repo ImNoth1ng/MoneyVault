@@ -20,6 +20,10 @@
   - Captura periódica (quincenal o mensual) de disponibilidad financiera para análisis de tendencias.
 - **Seguridad y Autenticación**:
   - Autenticación JWT Stateless con contraseñas encriptadas (BCrypt) y gestión de sesión segura.
+  - **Passkeys (WebAuthn)**: entrar con huella, rostro o PIN del dispositivo, sin contraseña y resistente al phishing.
+  - **Registro solo por invitación**: un administrador genera códigos de un solo uso desde el panel.
+  - **Panel de administración**: restablecer contraseñas (temporal), eliminar passkeys perdidas, bloquear, dar rol de admin y eliminar usuarios.
+  - **Perfil**: nombre para mostrar, cambio de contraseña (cierra las demás sesiones), gestión de passkeys y eliminación de la cuenta.
 
 ---
 
@@ -143,7 +147,10 @@ http://localhost:8085/swagger-ui.html
 
 Endpoints principales:
 - `POST /api/v1/auth/login` - Inicio de sesión
-- `POST /api/v1/auth/register` - Registro de nuevo usuario
+- `POST /api/v1/auth/register` - Registro de nuevo usuario (requiere código de invitación)
+- `POST /api/v1/auth/passkey/options` / `verify` - Inicio de sesión con passkey
+- `GET /api/v1/users/me` - Perfil del usuario
+- `GET /api/v1/admin/users` - Panel de administración (solo `ROLE_ADMIN`)
 - `GET /api/v1/accounts` - Obtener todas las cuentas (Débito, Crédito, Efectivo, Inversiones)
 - `POST /api/v1/accounts` - Crear cuenta
 - `PUT /api/v1/accounts/{id}` - Actualizar cuenta / saldo / límite de crédito
@@ -165,6 +172,11 @@ Endpoints principales:
 | `MYSQL_ROOT_PASSWORD` | Contraseña root de MySQL | *(Configurar en .env)* |
 | `JWT_SECRET` | Clave secreta para firmar tokens JWT | *(Configurar clave segura 256 bits)* |
 | `JWT_EXPIRATION_MS` | Duración del token en milisegundos | `86400000` (24h) |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos por CORS (admite `https://*.dominio.com`) | Solo `localhost` |
+| `WEBAUTHN_ALLOWED_ORIGINS` | Orígenes exactos (sin comodines) donde se pueden usar passkeys; su dominio es el RP ID | Solo `localhost` |
+| `ADMIN_BOOTSTRAP_USERNAME` | Usuario que se promueve a administrador al arrancar | *(vacío)* |
+
+> Ningún dominio de producción está fijo en el código: defínelo con estas variables en tu `.env` o en las variables del despliegue. En una instalación nueva, el primer usuario registrado es administrador y después el registro requiere código de invitación.
 
 ---
 

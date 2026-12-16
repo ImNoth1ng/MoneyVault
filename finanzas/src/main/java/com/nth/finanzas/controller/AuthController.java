@@ -3,12 +3,14 @@ package com.nth.finanzas.controller;
 import com.nth.finanzas.dto.AuthRequest;
 import com.nth.finanzas.dto.AuthResponse;
 import com.nth.finanzas.dto.ChangePasswordRequest;
+import com.nth.finanzas.dto.PasskeyVerifyRequest;
 import com.nth.finanzas.dto.RegisterRequest;
-import com.nth.finanzas.model.Role;
 import com.nth.finanzas.model.User;
-import com.nth.finanzas.repository.RoleRepository;
 import com.nth.finanzas.repository.UserRepository;
-import com.nth.finanzas.service.JwtService;
+import com.nth.finanzas.service.PasskeyService;
+import com.nth.finanzas.service.SessionService;
+import com.nth.finanzas.service.UserAccountService;
+import com.nth.finanzas.util.ClientIpUtil;
 import com.nth.finanzas.service.RateLimiterService;
 import com.nth.finanzas.util.SecurityUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +29,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -35,36 +40,28 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
-    private final JwtService jwtService;
+    private final UserAccountService userAccountService;
+    private final SessionService sessionService;
+    private final PasskeyService passkeyService;
     private final PasswordEncoder passwordEncoder;
     private final RateLimiterService rateLimiterService;
     private final HttpServletRequest httpRequest;
 
     private String getClientIp() {
-        // 1. Si pasa por Cloudflare Tunnel, CF-Connecting-IP contiene la IP real del usuario (no falsificable tras Cloudflare)
-        String cfIp = httpRequest.getHeader("CF-Connecting-IP");
-        if (cfIp != null && !cfIp.isBlank()) {
-            return cfIp.trim();
-        }
-        // 2. X-Real-IP establecido por el proxy inverso Nginx
-        String realIp = httpRequest.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
-        }
-        // 3. Último salto de X-Forwarded-For
-        String xfHeader = httpRequest.getHeader("X-Forwarded-For");
-        if (xfHeader != null && !xfHeader.isBlank()) {
-            String[] ips = xfHeader.split(",");
-            return ips[ips.length - 1].trim();
-        }
-        return httpRequest.getRemoteAddr();
+        return ClientIpUtil.clientIp(httpRequest);
+    }
+
+    @GetMapping("/registration-status")
+    @Operation(summary = "Estado del registro",
+            description = "Indica si registrarse requiere código de invitación (siempre, salvo cuando aún no hay usuarios).")
+    public ResponseEntity<Map<String, Boolean>> registrationStatus() {
+        return ResponseEntity.ok(Map.of("invitationRequired", userAccountService.isInvitationRequired()));
     }
 
     @PostMapping("/register")
     @Operation(
             summary = "Registrar usuario",
-            description = "Crea una nueva cuenta de usuario con el rol ROLE_USER por defecto.")
+            description = "Crea una cuenta con el rol ROLE_USER. Requiere un código de invitación vigente generado por un administrador.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Usuario registrado con éxito"),
             @ApiResponse(responseCode = "400", description = "Los datos enviados no son válidos o el usuario ya existe"),
@@ -87,38 +84,16 @@ public class AuthController {
             return ResponseEntity.badRequest().body("Las contraseñas no coinciden");
         }
 
-        // Validar que el usuario no exista
-        if (userRepository.existsByUsername(request.getUsername())) {
-            rateLimiterService.recordFailedAttempt(registerRateKey);
-            log.warn("Registro rechazado: username ya existe={}", request.getUsername());
-            return ResponseEntity.badRequest().body("El usuario o email ya está registrado");
-        }
-
-        if (userRepository.existsByEmail(request.getEmail())) {
-            rateLimiterService.recordFailedAttempt(registerRateKey);
-            log.warn("Registro rechazado: email ya existe");
-            return ResponseEntity.badRequest().body("El usuario o email ya está registrado");
-        }
-
-        // Contabilizar creación para evitar spam masivo de cuentas desde la misma IP
+        // Contabilizar cada intento para evitar spam de cuentas o adivinar códigos desde la misma IP
         rateLimiterService.recordFailedAttempt(registerRateKey);
 
-        // Crear nuevo usuario
-        User user = User.builder()
-                .username(request.getUsername())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .enabled(true)
-                .build();
-
-        // Asignar rol por defecto ROLE_USER
-        Role userRole = roleRepository.findByName("ROLE_USER")
-                .orElseThrow(() -> new RuntimeException("Rol por defecto no encontrado"));
-        log.debug("Asignando rol ROLE_USER al usuario {}", request.getUsername());
-        user.getRoles().add(userRole);
-
-        userRepository.save(user);
-        log.info("Usuario registrado correctamente username={} id={}", user.getUsername(), user.getId());
+        try {
+            User user = userAccountService.register(request);
+            log.info("Usuario registrado correctamente username={} id={}", user.getUsername(), user.getId());
+        } catch (IllegalArgumentException e) {
+            log.warn("Registro rechazado para username={}: {}", request.getUsername(), e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
 
         return ResponseEntity.status(HttpStatus.CREATED).body("Usuario registrado con éxito");
     }
@@ -164,15 +139,7 @@ public class AuthController {
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
 
-        String jwtToken = jwtService.generateToken(user);
-
-        AuthResponse response = AuthResponse.builder()
-                .token(jwtToken)
-                .username(user.getUsername())
-                .email(user.getEmail())
-                .userId(user.getId())
-                .theme(user.getEffectiveTheme().name())
-                .build();
+        AuthResponse response = sessionService.issue(user);
 
         log.info("Login exitoso para username={} id={}", user.getUsername(), user.getId());
 
@@ -184,7 +151,7 @@ public class AuthController {
             summary = "Cambiar contraseña",
             description = "Cambia la contraseña del usuario autenticado previa verificación de la contraseña actual.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Contraseña actualizada exitosamente"),
+            @ApiResponse(responseCode = "200", description = "Contraseña actualizada; devuelve un token nuevo (las demás sesiones se cierran)"),
             @ApiResponse(responseCode = "400", description = "La contraseña actual es incorrecta o los datos son inválidos"),
             @ApiResponse(responseCode = "401", description = "Usuario no autenticado"),
             @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos")
@@ -221,13 +188,56 @@ public class AuthController {
             log.warn("Cambio de contraseña rechazado para userId={}: contraseña actual incorrecta", userId);
             return ResponseEntity.badRequest().body("La contraseña actual es incorrecta");
         }
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            return ResponseEntity.badRequest().body("La nueva contraseña debe ser distinta de la actual");
+        }
 
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepository.save(user);
-
+        // Cierra las demás sesiones; esta sigue con el token nuevo que se devuelve
+        User updated = userAccountService.changePassword(userId, request.getNewPassword());
         rateLimiterService.resetAttempts(clientIp);
 
         log.info("Contraseña actualizada exitosamente para userId={}", userId);
-        return ResponseEntity.ok("Contraseña actualizada exitosamente");
+        return ResponseEntity.ok(sessionService.build(updated));
+    }
+
+    @PostMapping("/passkey/options")
+    @Operation(summary = "Opciones para entrar con passkey",
+            description = "Inicia la ceremonia WebAuthn sin usuario: el navegador ofrece las passkeys guardadas para este dominio.")
+    public ResponseEntity<?> passkeyLoginOptions() {
+        String clientIp = getClientIp();
+        if (rateLimiterService.isBlocked(clientIp)) {
+            return tooManyAttempts(clientIp);
+        }
+        return ResponseEntity.ok(passkeyService.startAuthentication(httpRequest.getHeader("Origin")));
+    }
+
+    @PostMapping("/passkey/verify")
+    @Operation(summary = "Entrar con passkey", description = "Verifica la firma de la passkey y devuelve el JWT.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Autenticación exitosa"),
+            @ApiResponse(responseCode = "401", description = "Passkey no reconocida o cuenta bloqueada"),
+            @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos")
+    })
+    public ResponseEntity<?> passkeyLogin(@Valid @RequestBody PasskeyVerifyRequest request) {
+        String clientIp = getClientIp();
+        if (rateLimiterService.isBlocked(clientIp)) {
+            return tooManyAttempts(clientIp);
+        }
+        User user;
+        try {
+            user = passkeyService.finishAuthentication(httpRequest.getHeader("Origin"), request.getRequestId(), request.getCredential());
+        } catch (BadCredentialsException e) {
+            rateLimiterService.recordFailedAttempt(clientIp);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        }
+        rateLimiterService.resetAttempts(clientIp);
+        log.info("Login con passkey exitoso para username={} id={}", user.getUsername(), user.getId());
+        return ResponseEntity.ok(sessionService.issue(user));
+    }
+
+    private ResponseEntity<String> tooManyAttempts(String key) {
+        long remaining = rateLimiterService.getRemainingBlockMinutes(key);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body("Demasiados intentos fallidos. Por favor intenta de nuevo en " + remaining + " minutos.");
     }
 }

@@ -4,13 +4,18 @@ import { Card } from '../common/Card';
 import { Button } from '../common/Button';
 import { authService } from '../../services/authService';
 import { AxiosError } from 'axios';
+import { useAuthStore } from '../../store/authStore';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** El administrador restableció la contraseña: no se puede cerrar sin elegir una nueva. */
+  forced?: boolean;
 }
 
-export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
+export const ChangePasswordModal = ({ isOpen, onClose, forced = false }: ChangePasswordModalProps) => {
+  const applySession = useAuthStore((s) => s.applySession);
+  const logout = useAuthStore((s) => s.logout);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
@@ -55,13 +60,15 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
     setSuccessMsg(null);
 
     try {
-      const response = await authService.changePassword({
+      const session = await authService.changePassword({
         currentPassword,
         newPassword,
         newPasswordConfirm,
       });
+      // El servidor cerró las demás sesiones; esta continúa con el token nuevo
+      applySession(session);
 
-      setSuccessMsg(typeof response === 'string' ? response : '¡Contraseña actualizada exitosamente!');
+      setSuccessMsg('Contraseña actualizada. Se cerró la sesión en tus otros dispositivos.');
       setTimeout(() => {
         handleClose();
       }, 1800);
@@ -89,15 +96,26 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
             <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
               <KeyRound className="w-5 h-5" />
             </div>
-            <span>Cambiar Contraseña</span>
+            <span>{forced ? 'Elige una contraseña nueva' : 'Cambiar Contraseña'}</span>
           </h2>
-          <button
-            onClick={handleClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!forced && (
+            <button
+              onClick={handleClose}
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
+
+        {forced && !successMsg && (
+          <div className="p-3.5 mb-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span className="font-semibold">
+              El administrador restableció tu contraseña. Escribe la contraseña temporal que te dio y elige una nueva para continuar.
+            </span>
+          </div>
+        )}
 
         {/* Alerts */}
         {errorMsg && (
@@ -130,7 +148,8 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Ingresa tu contraseña actual"
+                placeholder={forced ? 'Contraseña temporal' : 'Ingresa tu contraseña actual'}
+                autoComplete="current-password"
                 className="w-full pl-9 pr-10 py-2.5 bg-slate-900/90 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
               />
               <button
@@ -158,6 +177,7 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Mínimo 8 caracteres"
+                autoComplete="new-password"
                 className="w-full pl-9 pr-10 py-2.5 bg-slate-900/90 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
               />
               <button
@@ -195,6 +215,7 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
                 value={newPasswordConfirm}
                 onChange={(e) => setNewPasswordConfirm(e.target.value)}
                 placeholder="Repite tu nueva contraseña"
+                autoComplete="new-password"
                 className={`w-full pl-9 pr-10 py-2.5 bg-slate-900/90 border rounded-xl text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:ring-1 transition ${
                   passwordsMismatch
                     ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500'
@@ -228,11 +249,11 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
             <Button
               type="button"
               variant="secondary"
-              onClick={handleClose}
+              onClick={forced ? logout : handleClose}
               className="flex-1"
               disabled={isLoading}
             >
-              Cancelar
+              {forced ? 'Cerrar sesión' : 'Cancelar'}
             </Button>
             <Button
               type="submit"

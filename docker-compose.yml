@@ -38,7 +38,10 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       JWT_SECRET: ${JWT_SECRET:-PPp27xSTfBwOpRn4/AV6gPzQSnQg+Oi80KdWfCcuAHs=}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
-      APP_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://my-finance-mv.enriquebalcazar.com,https://*.enriquebalcazar.com,http://localhost:8888,http://localhost:5173}
+      # Dominios: se definen en .env o en las variables del despliegue (nunca en el repositorio)
+      APP_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8888,http://localhost:5173}
+      WEBAUTHN_ALLOWED_ORIGINS: ${WEBAUTHN_ALLOWED_ORIGINS:-http://localhost:8888,http://localhost:5173}
+      ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8085}:8085"
     networks:

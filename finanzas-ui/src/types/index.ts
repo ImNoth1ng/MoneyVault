@@ -56,6 +56,11 @@ export interface User {
   lastName: string;
   createdAt: string;
   updatedAt: string;
+  // Nombre para mostrar (si no lo definió, es el username)
+  displayName?: string;
+  isAdmin?: boolean;
+  // El administrador restableció su contraseña: debe elegir una nueva
+  mustChangePassword?: boolean;
 }
 
 // Interfaces de autenticación
@@ -65,6 +70,9 @@ export interface AuthResponse {
   email: string;
   userId: number | string;
   theme?: 'DARK' | 'LIGHT';
+  displayName?: string;
+  admin?: boolean;
+  mustChangePassword?: boolean;
 }
 
 export interface LoginRequest {
@@ -77,6 +85,52 @@ export interface RegisterRequest {
   email: string;
   password: string;
   passwordConfirm: string;
+  invitationCode?: string;
+}
+
+// ==================== Perfil, passkeys y administración ====================
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  displayName: string | null;
+  email: string;
+  admin: boolean;
+  enabled: boolean;
+  mustChangePassword: boolean;
+  passkeyCount: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface Passkey {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  synced: boolean;
+  transports: string[];
+}
+
+export type RegistrationCodeStatus = 'PENDING' | 'USED' | 'EXPIRED' | 'REVOKED';
+
+export interface RegistrationCode {
+  id: number;
+  // Solo viene al generarlo
+  code?: string;
+  codeHint: string;
+  note?: string;
+  status: RegistrationCodeStatus;
+  createdBy?: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+  usedBy?: string;
+}
+
+export interface PasswordResetResult {
+  username: string;
+  temporaryPassword: string;
 }
 
 export interface ChangePasswordRequest {

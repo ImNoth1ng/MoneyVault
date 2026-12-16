@@ -12,6 +12,14 @@ import { SnapshotsPage } from './pages/SnapshotsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import InvestmentsPage from './pages/InvestmentsPage';
 import AcceptInvitationPage from './pages/AcceptInvitationPage';
+import ProfilePage from './pages/ProfilePage';
+import AdminPage from './pages/AdminPage';
+
+// Solo administradores (el backend lo valida igualmente en /api/v1/admin/**)
+const AdminRoute = () => {
+    const isAdmin = useAuthStore((s) => !!s.user?.isAdmin);
+    return isAdmin ? <AdminPage /> : <Navigate to="/" replace />;
+};
 
 // Protected Route Wrapper
 const ProtectedRoute = () => {
@@ -91,6 +99,14 @@ export const router = createBrowserRouter([
                     {
                         path: 'snapshots',
                         element: <SnapshotsPage />,
+                    },
+                    {
+                        path: 'perfil',
+                        element: <ProfilePage />,
+                    },
+                    {
+                        path: 'admin',
+                        element: <AdminRoute />,
                     },
                     {
                         path: 'invitaciones/:token',

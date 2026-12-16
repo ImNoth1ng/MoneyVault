@@ -20,9 +20,12 @@
   "username": "juan.perez",
   "email": "juan@example.com",
   "password": "MiPassword123!",
-  "passwordConfirm": "MiPassword123!"
+  "passwordConfirm": "MiPassword123!",
+  "invitationCode": "MV-ABCD-EFGH-JKMN"
 }
 ```
+- `invitationCode`: obligatorio. Código de un solo uso generado por un administrador (`POST /api/v1/admin/registration-codes`). Se aceptan minúsculas, espacios o sin guiones. Solo el **primer usuario** de una instalación nueva se registra sin código y queda como administrador (`GET /api/v1/auth/registration-status` → `{"invitationRequired": false}`).
+
 **Respuesta (201):**
 ```
 Usuario registrado con éxito
@@ -42,9 +45,15 @@ Usuario registrado con éxito
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "username": "juan.perez",
   "email": "juan@example.com",
-  "userId": 1
+  "userId": 1,
+  "theme": "DARK",
+  "displayName": "Juan",
+  "admin": false,
+  "mustChangePassword": false
 }
 ```
+- `mustChangePassword`: `true` cuando un administrador restableció la contraseña; la interfaz obliga a elegir una nueva.
+- El JWT lleva la versión de sesión del usuario (`sv`). Cambiar o restablecer la contraseña y bloquear la cuenta la incrementan: los tokens anteriores dejan de funcionar.
 
 ---
 
@@ -514,3 +523,49 @@ curl -X POST http://localhost:8085/api/v1/accounts \
     "currency": "MXN"
   }'
 ```
+
+
+---
+
+## Passkeys (WebAuthn)
+
+Verificación con `java-webauthn-server` (Yubico) en el backend y `@simplewebauthn/browser` en el frontend. Credenciales descubribles (sin escribir el usuario) y verificación de usuario obligatoria (huella, rostro o PIN). Solo se guarda la clave pública.
+
+El **RP ID** es el dominio del origen de la petición (cabecera `Origin`), que debe estar en `WEBAUTHN_ALLOWED_ORIGINS` (orígenes exactos, sin comodines). Las passkeys quedan ligadas a ese dominio. Cada reto es de un solo uso y caduca a los 5 minutos.
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| POST | `/api/v1/auth/passkey/options` | Público. Opciones para `navigator.credentials.get()` + `requestId`. |
+| POST | `/api/v1/auth/passkey/verify` | Público. `{requestId, credential}` → `AuthResponse` (JWT). |
+| GET | `/api/v1/users/me/passkeys` | Mis passkeys (`name`, `createdAt`, `lastUsedAt`, `synced`). |
+| POST | `/api/v1/users/me/passkeys/registration/options` | `{currentPassword}` → opciones para `navigator.credentials.create()` + `requestId`. |
+| POST | `/api/v1/users/me/passkeys/registration/verify` | `{requestId, name, credential}` → passkey creada (201). |
+| PATCH | `/api/v1/users/me/passkeys/{id}` | `{name}` renombrar. |
+| DELETE | `/api/v1/users/me/passkeys/{id}` | Eliminar. |
+
+## Perfil
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| GET | `/api/v1/users/me` | Perfil: `username`, `displayName`, `email`, `admin`, `passkeyCount`, `lastLoginAt`... |
+| PUT | `/api/v1/users/me` | `{displayName}` nombre para mostrar (vacío = username). |
+| POST | `/api/v1/auth/change-password` | Devuelve un `AuthResponse` con token nuevo; cierra las demás sesiones. |
+| DELETE | `/api/v1/users/me` | `{currentPassword, confirmUsername}` elimina la cuenta y todos sus datos. Lo registrado en cuentas compartidas de otros pasa a su dueño. El único administrador no puede eliminarse. |
+
+## Administración (`ROLE_ADMIN`)
+
+El usuario definido en `ADMIN_BOOTSTRAP_USERNAME` se promueve a administrador al arrancar. Un administrador no puede bloquearse, quitarse el rol, restablecer su contraseña ni eliminarse desde el panel (usa su perfil), y siempre debe quedar al menos un administrador.
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| GET | `/api/v1/admin/users` | Usuarios con estado, rol y número de passkeys. |
+| POST | `/api/v1/admin/users/{id}/reset-password` | Contraseña temporal (se muestra una vez), cierra sesiones y exige cambiarla. |
+| PUT | `/api/v1/admin/users/{id}/status` | `{enabled}` bloquear/desbloquear (bloquear cierra sus sesiones). |
+| PUT | `/api/v1/admin/users/{id}/role` | `{admin}` otorgar/retirar rol de administrador. |
+| DELETE | `/api/v1/admin/users/{id}` | Eliminar usuario y sus datos. |
+| GET | `/api/v1/admin/users/{id}/passkeys` | Passkeys del usuario. |
+| DELETE | `/api/v1/admin/users/{id}/passkeys/{passkeyId}` | Eliminar una passkey (dispositivo perdido). |
+| DELETE | `/api/v1/admin/users/{id}/passkeys` | Eliminar todas. |
+| GET | `/api/v1/admin/registration-codes` | Códigos: estado `PENDING`/`USED`/`EXPIRED`/`REVOKED`, últimos 4 caracteres, quién lo usó. |
+| POST | `/api/v1/admin/registration-codes` | `{note?, validDays: 1-30}` → incluye `code` completo **solo en esta respuesta** (se guarda el hash SHA-256). |
+| DELETE | `/api/v1/admin/registration-codes/{id}` | Revocar un código vigente. |

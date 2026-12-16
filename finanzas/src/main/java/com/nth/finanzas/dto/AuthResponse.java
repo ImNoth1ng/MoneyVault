@@ -19,4 +19,10 @@ public class AuthResponse {
     private Long userId;
     // Tema preferido (DARK | LIGHT) para aplicarlo justo después del login
     private String theme;
+    // Nombre para mostrar (si no lo ha definido, es el username)
+    private String displayName;
+    // Tiene acceso al panel de administración
+    private boolean admin;
+    // El administrador restableció su contraseña: debe elegir una nueva antes de continuar
+    private boolean mustChangePassword;
 }

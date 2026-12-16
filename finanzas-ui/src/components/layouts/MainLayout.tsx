@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react';
-import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, KeyRound, ArrowLeftRight, Link2, Sun, Moon } from 'lucide-react';
+import { Menu, X, LogOut, BarChart3, Wallet, Users, DollarSign, Camera, CreditCard, Banknote, TrendingUp, ArrowLeftRight, Link2, Sun, Moon, UserCog, ShieldCheck } from 'lucide-react';
 import { useThemeStore } from '../../store/themeStore';
 import { extractInvitationToken } from '../../services/sharingService';
 import { useAuthStore } from '../../store/authStore';
@@ -16,8 +16,8 @@ interface NavItem {
 
 export const MainLayout = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
   const { user, logout } = useAuthStore();
+  const displayName = user?.displayName || user?.username || 'Usuario';
   const { theme, toggleTheme } = useThemeStore();
   const isLight = theme === 'LIGHT';
   const themeLabel = isLight ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
@@ -42,11 +42,20 @@ export const MainLayout = () => {
     { icon: <Camera className="w-5 h-5" />, label: 'Snapshots e Histórico', shortLabel: 'Snapshots', href: '/snapshots' },
   ];
 
+  // Secciones de cuenta: fuera del dock móvil (se llega desde los botones del header)
+  const accountItems: NavItem[] = [
+    { icon: <UserCog className="w-5 h-5" />, label: 'Mi Perfil', shortLabel: 'Perfil', href: '/perfil' },
+    ...(user?.isAdmin
+      ? [{ icon: <ShieldCheck className="w-5 h-5" />, label: 'Administración', shortLabel: 'Admin', href: '/admin' }]
+      : []),
+  ];
+
   const getCurrentSection = () => {
     const currentPathWithQuery = location.pathname + location.search;
-    const match = navItems.find((item) => item.href === currentPathWithQuery);
+    const allItems = [...navItems, ...accountItems];
+    const match = allItems.find((item) => item.href === currentPathWithQuery);
     if (match) return match;
-    const matchPath = navItems.find((item) => item.href.split('?')[0] === location.pathname);
+    const matchPath = allItems.find((item) => item.href.split('?')[0] === location.pathname);
     if (matchPath) return matchPath;
     return { icon: <DollarSign className="w-4 h-4 text-emerald-400" />, label: 'Control Financiero', shortLabel: 'Inicio', href: '/' };
   };
@@ -117,6 +126,26 @@ export const MainLayout = () => {
                 </Link>
               );
             })}
+            <div className="pt-2 mt-2 border-t border-slate-800 space-y-1">
+              {accountItems.map((item) => {
+                const isActive = location.pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                      isActive
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                    title={item.label}
+                  >
+                    <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>{item.icon}</span>
+                    {isSidebarOpen && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
         </div>
 
@@ -125,10 +154,10 @@ export const MainLayout = () => {
           {isSidebarOpen && (
             <div className="p-3 bg-slate-900/80 border border-slate-800 rounded-xl flex items-center gap-3 backdrop-blur-md">
               <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-black uppercase shadow-md">
-                {user?.username ? user.username.substring(0, 2) : 'MV'}
+                {displayName.substring(0, 2)}
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-bold text-white truncate">{user?.username || 'Usuario'}</p>
+                <p className="text-xs font-bold text-white truncate">{displayName}</p>
                 <p className="text-[10px] text-emerald-400 truncate font-semibold">Sesión Activa</p>
               </div>
             </div>
@@ -148,14 +177,6 @@ export const MainLayout = () => {
           >
             <Link2 className="w-4 h-4 text-cyan-400" />
             {isSidebarOpen && <span>Unirme con código</span>}
-          </button>
-          <button
-            onClick={() => setIsChangePasswordModalOpen(true)}
-            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition text-xs font-bold"
-            title="Cambiar contraseña"
-          >
-            <KeyRound className="w-4 h-4 text-emerald-400" />
-            {isSidebarOpen && <span>Cambiar contraseña</span>}
           </button>
           <button
             onClick={() => {
@@ -209,13 +230,22 @@ export const MainLayout = () => {
           >
             <Link2 className="w-4 h-4 text-cyan-400" />
           </button>
-          <button
-            onClick={() => setIsChangePasswordModalOpen(true)}
+          {user?.isAdmin && (
+            <Link
+              to="/admin"
+              className="p-2 text-slate-400 hover:text-amber-400 rounded-xl hover:bg-slate-800 transition"
+              title="Administración"
+            >
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
+            </Link>
+          )}
+          <Link
+            to="/perfil"
             className="p-2 text-slate-400 hover:text-emerald-400 rounded-xl hover:bg-slate-800 transition"
-            title="Cambiar contraseña"
+            title="Mi perfil"
           >
-            <KeyRound className="w-4 h-4 text-emerald-400" />
-          </button>
+            <UserCog className="w-4 h-4 text-emerald-400" />
+          </Link>
           <button
             onClick={() => {
               logout();
@@ -255,25 +285,28 @@ export const MainLayout = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsChangePasswordModalOpen(true)}
+            <Link
+              to="/perfil"
               className="px-3.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/40 rounded-xl transition flex items-center gap-1.5 shadow-sm group"
-              title="Cambiar contraseña de seguridad"
+              title="Perfil, contraseña y passkeys"
             >
-              <KeyRound className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+              <UserCog className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
               <span>Seguridad</span>
-            </button>
+            </Link>
 
-            <div className="flex items-center gap-2.5 px-3.5 py-1.5 bg-slate-900/90 border border-slate-800 rounded-full text-xs font-bold shadow-sm">
+            <Link
+              to="/perfil"
+              className="flex items-center gap-2.5 px-3.5 py-1.5 bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 rounded-full text-xs font-bold shadow-sm transition"
+            >
               <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white flex items-center justify-center text-[10px] font-black uppercase shadow-inner">
-                {user?.username ? user.username.charAt(0) : 'U'}
+                {displayName.charAt(0)}
               </div>
-              <span className="text-slate-200 tracking-tight">{user?.username || 'Usuario'}</span>
+              <span className="text-slate-200 tracking-tight">{displayName}</span>
               <span className="relative flex h-2 w-2 ml-0.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-            </div>
+            </Link>
           </div>
         </div>
 
@@ -306,11 +339,8 @@ export const MainLayout = () => {
         })}
       </nav>
 
-      {/* CHANGE PASSWORD MODAL */}
-      <ChangePasswordModal
-        isOpen={isChangePasswordModalOpen}
-        onClose={() => setIsChangePasswordModalOpen(false)}
-      />
+      {/* Contraseña temporal puesta por el administrador: hay que cambiarla antes de seguir */}
+      <ChangePasswordModal isOpen={!!user?.mustChangePassword} forced onClose={() => undefined} />
     </div>
   );
 };

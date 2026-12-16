@@ -32,4 +32,9 @@ public class RegisterRequest {
     @Schema(description = "Confirmación de la contraseña", example = "Password123!")
     @Size(min = 8, max = 72, message = "La confirmación de contraseña debe tener entre 8 y 72 caracteres")
     private String passwordConfirm;
+
+    // Obligatorio salvo para el primer usuario del sistema (que se convierte en administrador)
+    @Schema(description = "Código de invitación generado por un administrador", example = "MV-ABCD-EFGH-JKLM")
+    @Size(max = 40, message = "El código de invitación no es válido")
+    private String invitationCode;
 }

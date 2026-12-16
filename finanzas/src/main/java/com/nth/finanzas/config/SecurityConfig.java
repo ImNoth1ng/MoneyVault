@@ -29,7 +29,8 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
 
-    @Value("${app.cors.allowed-origins:https://my-finance-mv.enriquebalcazar.com,https://*.enriquebalcazar.com,http://localhost:5173,http://localhost:8888,http://127.0.0.1:5173,http://127.0.0.1:8888}")
+    // Sin dominios fijos en el código: en producción se define con CORS_ALLOWED_ORIGINS
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:8888,http://127.0.0.1:5173,http://127.0.0.1:8888}")
     private String allowedOrigins;
 
     @Bean
@@ -53,6 +54,7 @@ public class SecurityConfig {
                                 "/favicon.ico"
                         ).permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll() // Rutas públicas
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN") // Panel de administración
                         .anyRequest().authenticated() // Todo lo demás protegido
                 )
                 .sessionManagement(session -> session
