@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.9.0",
-  "versionName": "Iron Quince",
+  "version": "0.9.1",
+  "versionName": "Steady Quince",
   "type": "module",
   "scripts": {
     "dev": "vite",
