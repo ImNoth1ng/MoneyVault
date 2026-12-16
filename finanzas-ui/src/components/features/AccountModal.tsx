@@ -122,7 +122,7 @@ export const AccountModal = ({
   const showTypeSelector = isFullMode || (isCreateMode && initialAccountType === AccountType.DEBIT);
   const isValesType = selectedType === AccountType.VALES;
   const typeOptions = isCreateMode && initialAccountType === AccountType.DEBIT
-    ? [AccountType.DEBIT, AccountType.VALES]
+    ? [AccountType.DEBIT, AccountType.VALES, AccountType.REWARDS]
     : Object.values(AccountType);
 
   return (

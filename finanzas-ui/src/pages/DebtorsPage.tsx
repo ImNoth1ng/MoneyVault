@@ -35,7 +35,7 @@ export default function DebtorsPage() {
   const deletePayment = useDeleteTicketPayment();
 
   // Tab State: tickets_pending | tickets_paid | debtors | recurring
-  const [activeTab, setActiveTab] = useState<'tickets_pending' | 'installments' | 'tickets_paid' | 'debtors' | 'recurring'>('tickets_pending');
+  const [activeTab, setActiveTab] = useState<'tickets_pending' | 'tickets_paid' | 'debtors' | 'recurring'>('tickets_pending');
 
   // Recurring services local state & editing
   const [recurringItems, setRecurringItems] = useState<RecurringServiceItem[]>(() => recurringService.getAll());
@@ -373,7 +373,7 @@ export default function DebtorsPage() {
   };
 
   // Filtered lists
-  // Los tickets a abonos tienen su propia pestaña y no cuentan en el total pendiente (ni en el dinero libre)
+  // Los tickets a abonos se listan en Pendientes (en ámbar) pero no suman al total pendiente ni al dinero libre
   const pendingTicketsList = tickets.filter((t) => !isTicketPaid(t) && !isInstallmentTicket(t));
   const installmentTicketsList = tickets.filter((t) => !isTicketPaid(t) && isInstallmentTicket(t));
   const paidTicketsList = tickets.filter((t) => isTicketPaid(t));
@@ -383,273 +383,8 @@ export default function DebtorsPage() {
     0
   );
 
-  return (
-    <div className="space-y-6">
-      {/* Feedback Alert */}
-      {feedback && (
-        <div
-          className={`p-4 rounded-xl flex items-center justify-between shadow-lg backdrop-blur-md transition-all ${
-            feedback.type === 'success'
-              ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/30'
-              : 'bg-rose-950/80 text-rose-200 border border-rose-500/30'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            {feedback.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-rose-400" />}
-            <span className="text-xs font-bold">{feedback.message}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Deudores, Tickets y Servicios</h1>
-          <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">Gestión de cobranza, préstamos y cobros periódicos por deudor</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => handleOpenDebtorModal()}
-            className="px-3.5 py-2 bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
-          >
-            <Users className="w-4 h-4 text-cyan-400" />
-            <span>Nuevo Deudor</span>
-          </button>
-          <button
-            onClick={() => handleOpenRecurringModal()}
-            className="px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
-          >
-            <Zap className="w-4 h-4 text-emerald-400" />
-            <span>Nuevo Servicio</span>
-          </button>
-          <button
-            onClick={() => handleOpenTicketModal()}
-            className="px-4 py-2 btn-emerald text-xs font-bold rounded-xl transition flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo Ticket</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Stats Summary Minimal Dark */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Total Pendiente por Cobrar</p>
-            <p className="text-2xl font-black text-white tracking-tight">{formatCurrency(totalPendingDebt)}</p>
-          </div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl">
-            <HandCoins className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Por Cobrar a Pagos</p>
-            <p className="text-2xl font-mono font-black text-white tracking-tight">{formatCurrency(totalInstallmentRemaining)}</p>
-            <p className="text-[10px] text-slate-400 font-semibold">No cuenta en el dinero libre</p>
-          </div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
-            <Users className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Deudores Registrados</p>
-            <p className="text-2xl font-black text-white tracking-tight">{debtors.length}</p>
-          </div>
-        </div>
-
-        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
-            <Zap className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Servicios Recurrentes</p>
-            <p className="text-2xl font-black text-white tracking-tight">{recurringItems.length}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="border-b border-slate-800 flex items-center gap-6 overflow-x-auto pb-1">
-        <button
-          onClick={() => setActiveTab('tickets_pending')}
-          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
-            activeTab === 'tickets_pending' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
-          }`}
-        >
-          Tickets Pendientes ({pendingTicketsList.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('installments')}
-          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
-            activeTab === 'installments' ? 'border-amber-400 text-amber-300' : 'border-transparent text-slate-400 hover:text-white'
-          }`}
-        >
-          Por Cobrar a Pagos ({installmentTicketsList.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('tickets_paid')}
-          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
-            activeTab === 'tickets_paid' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'
-          }`}
-        >
-          Histórico Pagados ({paidTicketsList.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('debtors')}
-          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
-            activeTab === 'debtors' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
-          }`}
-        >
-          Directorio de Deudores ({debtors.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('recurring')}
-          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
-            activeTab === 'recurring' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
-          }`}
-        >
-          Servicios Recurrentes ({recurringItems.length})
-        </button>
-      </div>
-
-      {/* TAB CONTENT: TICKETS PENDIENTES */}
-      {activeTab === 'tickets_pending' && (
-        <div className="space-y-4">
-          {loadingTickets ? (
-            <div className="py-12 text-center text-slate-400 text-xs font-bold">Cargando tickets pendientes...</div>
-          ) : errorTickets ? (
-            <div className="py-8 text-center text-rose-400 flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8" />
-              <p className="text-xs font-bold">Error al cargar los tickets de deuda</p>
-              <button onClick={() => refetchTickets()} className="text-xs underline text-slate-400">Reintentar</button>
-            </div>
-          ) : pendingTicketsList.length === 0 ? (
-            <div className="glass-card p-12 text-center rounded-2xl border border-slate-800">
-              <FileText className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <h3 className="font-bold text-white text-base mb-1">No hay tickets pendientes por cobrar</h3>
-              <p className="text-xs text-slate-400 mb-4 font-medium">¡Estás al día! O crea un nuevo ticket para registrar un préstamo</p>
-              <button
-                onClick={() => handleOpenTicketModal()}
-                className="px-4 py-2.5 btn-emerald rounded-xl text-xs inline-flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Crear Ticket</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {pendingTicketsList.map((ticket) => {
-                const debtor = debtors.find((d) => String(d.id) === String(ticket.debtorId));
-
-                return (
-                  <div key={ticket.id} className="glass-card rounded-2xl border border-slate-800 hover:border-emerald-500/30 p-5 transition flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div>
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            PENDIENTE
-                          </span>
-                          <h4 className="font-extrabold text-white text-base tracking-tight">{ticket.description}</h4>
-                          <p className="text-xs text-slate-300 font-semibold mt-0.5">
-                            Deudor: <span className="font-extrabold text-emerald-400">{debtor ? debtor.name : ticket.debtorName || `ID ${ticket.debtorId}`}</span>
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Total</p>
-                          <p className="text-xl font-black tracking-tight text-white">{formatCurrency(Number(ticket.totalAmount) || 0)}</p>
-                        </div>
-                      </div>
-
-                      {ticket.items && ticket.items.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-slate-800 space-y-1.5">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Desglose de Conceptos:</p>
-                          {ticket.items.map((item, idx) => (
-                            <div key={idx} className="flex justify-between text-xs text-slate-300 font-semibold">
-                              <span>• {item.concept}</span>
-                              <span className="font-mono text-emerald-400 font-bold">{formatCurrency(Number(item.amount) || 0)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
-                      <button
-                        onClick={() => handleTogglePaid(ticket)}
-                        className="px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Marcar Pagado</span>
-                      </button>
-                      
-                      {/* BOTÓN COMPARTIR / FICHA SS */}
-                      <button
-                        onClick={() => setReviewTicket(ticket)}
-                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
-                        title="Ver Ficha para Compartir por WhatsApp / PDF"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Compartir</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleOpenTicketModal(ticket.debtorId, ticket)}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
-                        title="Editar Ticket"
-                      >
-                        <Edit2 className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Editar</span>
-                      </button>
-                      <button
-                        onClick={() => handleDeleteTicket(ticket.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
-                        title="Eliminar Ticket"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB CONTENT: POR COBRAR A PAGOS (ABONOS) */}
-      {activeTab === 'installments' && (
-        <div className="space-y-4">
-          <div className="glass-card rounded-2xl border border-amber-500/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-[11px] text-slate-300 font-medium leading-relaxed">
-              Préstamos que te pagan en partes. Cada abono entra a la cuenta que elijas y queda en el historial. Lo que falta por cobrar
-              <strong className="text-amber-300"> no se suma a tu dinero libre</strong> hasta que lo recibes.
-            </p>
-            <button
-              onClick={() => handleOpenTicketModal(undefined, undefined, 'INSTALLMENT')}
-              className="px-3.5 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 flex-shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nuevo Ticket a Pagos</span>
-            </button>
-          </div>
-
-          {installmentTicketsList.length === 0 ? (
-            <div className="glass-card p-12 text-center rounded-2xl border border-slate-800">
-              <HandCoins className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <h3 className="font-bold text-white text-base mb-1">No hay préstamos a pagos activos</h3>
-              <p className="text-xs text-slate-400 font-medium">Crea un ticket a pagos para que te liquiden poco a poco.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {installmentTicketsList.map((ticket) => {
+  // Tarjeta de un ticket a abonos: se muestra junto a los pendientes con color ámbar para distinguirlo
+  const renderInstallmentCard = (ticket: DebtTicket) => {
                 const debtor = debtors.find((d) => String(d.id) === String(ticket.debtorId));
                 const total = toNumber(ticket.totalAmount);
                 const paid = toNumber(ticket.paidAmount);
@@ -766,8 +501,246 @@ export default function DebtorsPage() {
                     </div>
                   </div>
                 );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Feedback Alert */}
+      {feedback && (
+        <div
+          className={`p-4 rounded-xl flex items-center justify-between shadow-lg backdrop-blur-md transition-all ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/30'
+              : 'bg-rose-950/80 text-rose-200 border border-rose-500/30'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {feedback.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-400" /> : <AlertCircle className="w-5 h-5 text-rose-400" />}
+            <span className="text-xs font-bold">{feedback.message}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Deudores, Tickets y Servicios</h1>
+          <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">Gestión de cobranza, préstamos y cobros periódicos por deudor</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => handleOpenDebtorModal()}
+            className="px-3.5 py-2 bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+          >
+            <Users className="w-4 h-4 text-cyan-400" />
+            <span>Nuevo Deudor</span>
+          </button>
+          <button
+            onClick={() => handleOpenRecurringModal()}
+            className="px-3.5 py-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+          >
+            <Zap className="w-4 h-4 text-emerald-400" />
+            <span>Nuevo Servicio</span>
+          </button>
+          <button
+            onClick={() => handleOpenTicketModal()}
+            className="px-4 py-2 btn-emerald text-xs font-bold rounded-xl transition flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nuevo Ticket</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Summary Minimal Dark */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
+            <DollarSign className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Total Pendiente por Cobrar</p>
+            <p className="text-2xl font-black text-white tracking-tight">{formatCurrency(totalPendingDebt)}</p>
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+          <div className="p-3 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded-xl">
+            <HandCoins className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Por Cobrar a Pagos</p>
+            <p className="text-2xl font-mono font-black text-white tracking-tight">{formatCurrency(totalInstallmentRemaining)}</p>
+            <p className="text-[10px] text-slate-400 font-semibold">No cuenta en el dinero libre</p>
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+          <div className="p-3 bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 rounded-xl">
+            <Users className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Deudores Registrados</p>
+            <p className="text-2xl font-black text-white tracking-tight">{debtors.length}</p>
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5 border border-slate-800 flex items-center gap-4">
+          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-xl">
+            <Zap className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Servicios Recurrentes</p>
+            <p className="text-2xl font-black text-white tracking-tight">{recurringItems.length}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="border-b border-slate-800 flex items-center gap-6 overflow-x-auto pb-1">
+        <button
+          onClick={() => setActiveTab('tickets_pending')}
+          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
+            activeTab === 'tickets_pending' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
+          }`}
+        >
+          Tickets Pendientes ({pendingTicketsList.length + installmentTicketsList.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('tickets_paid')}
+          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
+            activeTab === 'tickets_paid' ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-white'
+          }`}
+        >
+          Histórico Pagados ({paidTicketsList.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('debtors')}
+          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
+            activeTab === 'debtors' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
+          }`}
+        >
+          Directorio de Deudores ({debtors.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('recurring')}
+          className={`pb-3 text-xs sm:text-sm font-bold transition-all border-b-2 flex-shrink-0 ${
+            activeTab === 'recurring' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'
+          }`}
+        >
+          Servicios Recurrentes ({recurringItems.length})
+        </button>
+      </div>
+
+      {/* TAB CONTENT: TICKETS PENDIENTES */}
+      {activeTab === 'tickets_pending' && (
+        <div className="space-y-4">
+          {loadingTickets ? (
+            <div className="py-12 text-center text-slate-400 text-xs font-bold">Cargando tickets pendientes...</div>
+          ) : errorTickets ? (
+            <div className="py-8 text-center text-rose-400 flex flex-col items-center gap-2">
+              <AlertCircle className="w-8 h-8" />
+              <p className="text-xs font-bold">Error al cargar los tickets de deuda</p>
+              <button onClick={() => refetchTickets()} className="text-xs underline text-slate-400">Reintentar</button>
+            </div>
+          ) : pendingTicketsList.length === 0 && installmentTicketsList.length === 0 ? (
+            <div className="glass-card p-12 text-center rounded-2xl border border-slate-800">
+              <FileText className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+              <h3 className="font-bold text-white text-base mb-1">No hay tickets pendientes por cobrar</h3>
+              <p className="text-xs text-slate-400 mb-4 font-medium">¡Estás al día! O crea un nuevo ticket para registrar un préstamo</p>
+              <button
+                onClick={() => handleOpenTicketModal()}
+                className="px-4 py-2.5 btn-emerald rounded-xl text-xs inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Crear Ticket</span>
+              </button>
+            </div>
+          ) : (
+            <>
+            {installmentTicketsList.length > 0 && (
+              <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1.5">
+                <HandCoins className="w-3.5 h-3.5 text-amber-400" />
+                Los tickets en <strong className="text-amber-300">ámbar</strong> son a pagos: lo que falta no se suma al total pendiente ni a tu dinero libre.
+              </p>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {installmentTicketsList.map(renderInstallmentCard)}
+              {pendingTicketsList.map((ticket) => {
+                const debtor = debtors.find((d) => String(d.id) === String(ticket.debtorId));
+
+                return (
+                  <div key={ticket.id} className="glass-card rounded-2xl border border-slate-800 hover:border-emerald-500/30 p-5 transition flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div>
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            PENDIENTE
+                          </span>
+                          <h4 className="font-extrabold text-white text-base tracking-tight">{ticket.description}</h4>
+                          <p className="text-xs text-slate-300 font-semibold mt-0.5">
+                            Deudor: <span className="font-extrabold text-emerald-400">{debtor ? debtor.name : ticket.debtorName || `ID ${ticket.debtorId}`}</span>
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Total</p>
+                          <p className="text-xl font-black tracking-tight text-white">{formatCurrency(Number(ticket.totalAmount) || 0)}</p>
+                        </div>
+                      </div>
+
+                      {ticket.items && ticket.items.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-slate-800 space-y-1.5">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Desglose de Conceptos:</p>
+                          {ticket.items.map((item, idx) => (
+                            <div key={idx} className="flex justify-between text-xs text-slate-300 font-semibold">
+                              <span>• {item.concept}</span>
+                              <span className="font-mono text-emerald-400 font-bold">{formatCurrency(Number(item.amount) || 0)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                      <button
+                        onClick={() => handleTogglePaid(ticket)}
+                        className="px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Marcar Pagado</span>
+                      </button>
+                      
+                      {/* BOTÓN COMPARTIR / FICHA SS */}
+                      <button
+                        onClick={() => setReviewTicket(ticket)}
+                        className="px-3 py-1.5 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1"
+                        title="Ver Ficha para Compartir por WhatsApp / PDF"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Compartir</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleOpenTicketModal(ticket.debtorId, ticket)}
+                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 border border-slate-700/60"
+                        title="Editar Ticket"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTicket(ticket.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+                        title="Eliminar Ticket"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
               })}
             </div>
+            </>
           )}
         </div>
       )}

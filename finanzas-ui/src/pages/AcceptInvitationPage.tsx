@@ -76,7 +76,7 @@ export default function AcceptInvitationPage() {
               Ahora eres miembro de "{acceptedName}". Su saldo aparece en "Cuentas compartidas" y no suma a tu dinero libre.
             </div>
             <button
-              onClick={() => navigate('/accounts?type=SHARED')}
+              onClick={() => navigate('/accounts?type=DEBIT')}
               className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2"
             >
               Ver cuentas compartidas <ArrowRight className="w-4 h-4" />

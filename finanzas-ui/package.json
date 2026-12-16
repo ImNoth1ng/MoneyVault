@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.7.0",
-  "versionName": "Morning Lime",
+  "version": "0.8.0",
+  "versionName": "Sweet Fig",
   "type": "module",
   "scripts": {
     "dev": "vite",

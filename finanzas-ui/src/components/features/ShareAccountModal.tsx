@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Users, Link2, Copy, Check, Ban, UserMinus, Crown, Clock, AlertCircle } from 'lucide-react';
+import { X, Users, Link2, Copy, Check, Ban, UserMinus, Clock, AlertCircle } from 'lucide-react';
 import { Account, AccountInvitation, InvitationStatus } from '../../types';
 import { useAccountInvitations, useCreateInvitation, useRemoveMember, useRevokeInvitation } from '../../hooks/useSharing';
 import { invitationLink } from '../../services/sharingService';
@@ -122,7 +122,7 @@ export const ShareAccountModal = ({ account, onClose }: ShareAccountModalProps) 
               {members.map((m) => (
                 <div key={m.userId} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
                   <span className="flex items-center gap-2 text-sm font-bold text-white">
-                    {m.role === 'OWNER' ? <Crown className="w-4 h-4 text-amber-400" /> : <Users className="w-4 h-4 text-cyan-400" />}
+                    <Users className="w-4 h-4 text-cyan-400" />
                     {m.username}
                     <span className="text-[10px] font-semibold text-slate-500">{m.role === 'OWNER' ? 'Dueño' : 'Miembro'}</span>
                   </span>

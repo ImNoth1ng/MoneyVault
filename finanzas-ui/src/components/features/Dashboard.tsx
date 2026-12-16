@@ -358,7 +358,7 @@ export const Dashboard = () => {
             )}
             {summary.sharedAccounts.length > 0 && (
               <Link
-                to="/accounts?type=SHARED"
+                to="/accounts?type=DEBIT"
                 className="glass-card rounded-2xl p-4 sm:p-5 border border-cyan-500/20 hover:border-cyan-500/40 transition space-y-2"
               >
                 <div className="flex items-center justify-between">
@@ -385,7 +385,7 @@ export const Dashboard = () => {
             )}
             {rewardsAccounts.length > 0 && (
             <Link
-              to="/accounts?type=REWARDS"
+              to="/accounts?type=DEBIT"
               className="glass-card rounded-2xl p-4 sm:p-5 border border-amber-500/20 flex items-center justify-between hover:border-amber-500/40 transition"
             >
               <div className="min-w-0 space-y-0.5">
