@@ -5,7 +5,8 @@ export type ThemeMode = 'DARK' | 'LIGHT';
 
 const STORAGE_KEY = 'theme';
 
-const readStoredTheme = (): ThemeMode => (localStorage.getItem(STORAGE_KEY) === 'LIGHT' ? 'LIGHT' : 'DARK');
+// Tema claro por defecto: solo se usa el oscuro si el usuario lo eligió
+const readStoredTheme = (): ThemeMode => (localStorage.getItem(STORAGE_KEY) === 'DARK' ? 'DARK' : 'LIGHT');
 
 /** Aplica el tema en <html> (clase `light`) y lo recuerda en este navegador para evitar parpadeos al cargar. */
 const applyTheme = (theme: ThemeMode) => {
@@ -13,7 +14,7 @@ const applyTheme = (theme: ThemeMode) => {
   localStorage.setItem(STORAGE_KEY, theme);
 };
 
-const normalize = (value: unknown): ThemeMode => (String(value).toUpperCase() === 'LIGHT' ? 'LIGHT' : 'DARK');
+const normalize = (value: unknown): ThemeMode => (String(value).toUpperCase() === 'DARK' ? 'DARK' : 'LIGHT');
 
 interface ThemeStore {
   theme: ThemeMode;

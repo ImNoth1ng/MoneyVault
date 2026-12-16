@@ -23,7 +23,7 @@ public class UserPreferencesController {
     private final UserRepository userRepository;
 
     @GetMapping
-    @Operation(summary = "Obtener preferencias", description = "Tema de la interfaz: DARK (predeterminado) o LIGHT.")
+    @Operation(summary = "Obtener preferencias", description = "Tema de la interfaz: LIGHT (predeterminado) o DARK.")
     public ResponseEntity<UserPreferencesDTO> get() {
         User user = currentUser();
         return ResponseEntity.ok(new UserPreferencesDTO(user.getEffectiveTheme().name()));

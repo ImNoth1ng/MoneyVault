@@ -152,7 +152,11 @@ export const MainLayout = () => {
         {/* Desktop User Section */}
         <div className="p-4 border-t border-slate-800 space-y-2">
           {isSidebarOpen && (
-            <div className="p-3 bg-slate-900/80 border border-slate-800 rounded-xl flex items-center gap-3 backdrop-blur-md">
+            <Link
+              to="/perfil"
+              title="Mi perfil"
+              className="p-3 bg-slate-900/80 border border-slate-800 hover:border-emerald-500/40 hover:bg-slate-800/80 rounded-xl flex items-center gap-3 backdrop-blur-md transition active:scale-[0.98]"
+            >
               <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-black uppercase shadow-md">
                 {displayName.substring(0, 2)}
               </div>
@@ -160,7 +164,7 @@ export const MainLayout = () => {
                 <p className="text-xs font-bold text-white truncate">{displayName}</p>
                 <p className="text-[10px] text-emerald-400 truncate font-semibold">Sesión Activa</p>
               </div>
-            </div>
+            </Link>
           )}
           <button
             onClick={() => void toggleTheme()}

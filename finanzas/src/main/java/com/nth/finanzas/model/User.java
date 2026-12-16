@@ -38,7 +38,7 @@ public class User implements UserDetails {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    // Preferencia de tema de la interfaz; NULL se trata como DARK (usuarios existentes)
+    // Preferencia de tema de la interfaz; NULL (nunca eligió) se trata como LIGHT, el predeterminado
     @Enumerated(EnumType.STRING)
     @Column(name = "theme_preference", length = 10)
     private ThemePreference themePreference;
@@ -46,7 +46,7 @@ public class User implements UserDetails {
     public enum ThemePreference { DARK, LIGHT }
 
     public ThemePreference getEffectiveTheme() {
-        return themePreference != null ? themePreference : ThemePreference.DARK;
+        return themePreference != null ? themePreference : ThemePreference.LIGHT;
     }
 
     // Nombre para mostrar (editable por el usuario); el username sigue siendo el identificador de acceso

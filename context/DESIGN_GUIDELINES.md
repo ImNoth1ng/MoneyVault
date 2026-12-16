@@ -6,7 +6,7 @@ Este documento define la filosofía visual, paleta de colores, iconografía, tip
 
 ## 1. Filosofía de Diseño: *Liquid Glass Fintech*
 
-* **Dark Mode Nativo y Futurista:** Interfaz oscura profunda (`#0b0f19`) con capas translúcidas de cristal líquido (*Glassmorphism*) y desenfoque de fondo (`backdrop-filter: blur(20px)`).
+* **Tema Claro por Defecto, Paleta Oscura de Origen:** la interfaz se muestra en tema claro salvo que el usuario elija el oscuro (ver 6.1). Los componentes se diseñan sobre la paleta oscura profunda (`#0b0f19`) con capas translúcidas de cristal líquido (*Glassmorphism*) y desenfoque de fondo (`backdrop-filter: blur(20px)`).
 * **Sobriedad y Confianza Financiera:** La aplicación está diseñada para transmitir seguridad, control y precisión matemática. Los componentes deben verse limpios, estilizados y libres de ruido visual infantil.
 * **Profundidad Atmosférica:** El fondo cuenta con sutiles orbes flotantes de luz ambiental esmeralda y cian (`floating-orb-green`, `floating-orb-cyan`) que añaden volumen sin competir con la información numérica.
 * **Micro-interacciones Táctiles:** Todos los botones interactivos cuentan con reducción sutil al presionar (`active:scale-[0.98]`) y transiciones suaves (`duration-200`).
@@ -116,9 +116,9 @@ El color en MoneyVault tiene un propósito contable estricto:
 
 ---
 
-## 6.1 Tema Claro
+## 6.1 Tema Claro (predeterminado)
 
-El usuario elige entre tema oscuro (predeterminado) y claro con el botón Sol/Luna del menú lateral (y del header móvil). La preferencia se guarda en el servidor (`PUT /api/v1/users/me/preferences`), llega en el login (`AuthResponse.theme`) y se recuerda en `localStorage` para no parpadear al cargar. Lo aplica `store/themeStore.ts` con la clase `light` en `<html>`.
+El tema **claro es el predeterminado**; el usuario puede elegir el oscuro con el botón Sol/Luna del menú lateral (y del header móvil). La preferencia se guarda en el servidor (`PUT /api/v1/users/me/preferences`), llega en el login (`AuthResponse.theme`) y se recuerda en `localStorage` para no parpadear al cargar. Lo aplica `store/themeStore.ts` con la clase `light` en `<html>`.
 
 Los componentes **se siguen escribiendo con la paleta oscura**; el tema claro se obtiene reescribiendo las utilidades bajo `html.light`:
 - `src/styles/light-theme.generated.css` (generado, no editar): `pnpm theme:light` escanea `src/` y reescribe las clases oscuras usadas (slate, blanco, `#0f172a`, `#0b0f19`, tintes `-900/-950`) y aclara los textos de color `-200/-300/-400` a tonos `-600/-700` legibles sobre fondo claro. **Vuelve a ejecutarlo al agregar clases nuevas** y commitea el resultado.
