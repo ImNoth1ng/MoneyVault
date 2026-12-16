@@ -1,8 +1,8 @@
 {
   "name": "finanzas-ui",
   "private": true,
-  "version": "0.8.0",
-  "versionName": "Sweet Fig",
+  "version": "0.8.1",
+  "versionName": "Dried Fig",
   "type": "module",
   "scripts": {
     "dev": "vite",

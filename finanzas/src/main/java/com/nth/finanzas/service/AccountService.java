@@ -14,6 +14,10 @@ import java.util.ArrayList;
 import com.nth.finanzas.repository.DebtTicketPaymentRepository;
 import com.nth.finanzas.repository.InstallmentPlanRepository;
 import com.nth.finanzas.repository.UserRepository;
+import com.nth.finanzas.repository.TransactionRepository;
+import com.nth.finanzas.repository.RecurringTransactionRepository;
+import com.nth.finanzas.repository.InvestmentHoldingRepository;
+import com.nth.finanzas.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +39,10 @@ public class AccountService {
     private final AccountAccessService accountAccessService;
     private final AccountMemberRepository accountMemberRepository;
     private final AccountInvitationRepository accountInvitationRepository;
+    private final TransactionRepository transactionRepository;
+    private final RecurringTransactionRepository recurringTransactionRepository;
+    private final InvestmentHoldingRepository investmentHoldingRepository;
+    private final AuditLogRepository auditLogRepository;
 
     public AccountResponse createAccount(Long userId, AccountRequest request) {
         User user = userRepository.findById(userId)
@@ -198,6 +206,13 @@ public class AccountService {
         installmentPlanRepository.deleteByCreditAccountId(account.getId());
         accountInvitationRepository.deleteByAccountId(account.getId());
         accountMemberRepository.deleteByAccountId(account.getId());
+        // Movimientos que referencian la cuenta (incluidos los de miembros si era compartida):
+        // los que salen de ella se borran; las transferencias que llegaban se conservan sin destino.
+        transactionRepository.detachDestinationAccount(account.getId());
+        transactionRepository.deleteAllByAccountId(account.getId());
+        recurringTransactionRepository.deleteAllByAccountId(account.getId());
+        investmentHoldingRepository.deleteAllByAccountId(account.getId());
+        auditLogRepository.detachFromAccount(account.getId());
         account.getSnapshots().clear();
         accountRepository.delete(account);
     }

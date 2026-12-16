@@ -3,6 +3,7 @@ package com.nth.finanzas.repository;
 import com.nth.finanzas.model.Transaction;
 import com.nth.finanzas.model.TransactionType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -29,4 +30,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             + "or t.account.id in :sharedIds or d.id in :sharedIds "
             + "order by t.transactionDate desc, t.createdAt desc")
     List<Transaction> findVisibleToUser(@Param("userId") Long userId, @Param("sharedIds") Collection<Long> sharedIds);
+
+    /** Antes de eliminar una cuenta: se borran los movimientos que salen de ella. */
+    @Modifying
+    @Query("delete from Transaction t where t.account.id = :accountId")
+    int deleteAllByAccountId(@Param("accountId") Long accountId);
+
+    /** Antes de eliminar una cuenta: las transferencias que llegaban a ella se conservan sin destino. */
+    @Modifying
+    @Query("update Transaction t set t.destinationAccount = null where t.destinationAccount.id = :accountId")
+    int detachDestinationAccount(@Param("accountId") Long accountId);
 }
